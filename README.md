@@ -16,6 +16,7 @@
 <p align="center">
 
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/dogfood-lab/study-swarm/badge)](https://scorecard.dev/viewer/?uri=github.com/dogfood-lab/study-swarm)
+[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/17845/badge)](https://www.bestpractices.dev/projects/17845)
 
 </p>
 
