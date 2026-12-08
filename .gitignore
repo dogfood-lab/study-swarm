@@ -13,5 +13,7 @@ Thumbs.db
 site/.astro/
 site/dist/
 site/node_modules/
+node_modules/
+*.tgz
 .polyglot-cache.json
 .swarm/
