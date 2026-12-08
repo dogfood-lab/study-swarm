@@ -30,7 +30,8 @@
     "node": ">=18"
   },
   "scripts": {
-    "verify": "node scripts/smoke.mjs"
+    "test": "node scripts/smoke.mjs && node --test tests",
+    "verify": "npm test"
   },
   "files": [
     "bin/",
@@ -47,5 +48,8 @@
     "SECURITY.md",
     "LICENSE",
     "CHANGELOG.md"
-  ]
+  ],
+  "devDependencies": {
+    "fast-check": "^4.11.0"
+  }
 }

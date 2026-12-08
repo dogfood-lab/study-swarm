@@ -781,7 +781,7 @@ function normIdent(raw) {
 // the artifact, the OCSP-stapling property; stem strips a trailing .dispatch.md).
 function shQuote(s) {
   const t = String(s);
-  return /[\s"]/.test(t) ? `"${t.replace(/"/g, '\\"')}"` : t;
+  return /[\s"\\]/.test(t) ? `"${t.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"` : t;
 }
 function resolveCommands(dispatchPath, identifier) {
   const d = shQuote(dispatchPath);
@@ -869,7 +869,7 @@ function writeSidecar(dispatchPath, body) {
 }
 
 function parseFlags(args, withValue) {
-  const out = { _: [] };
+  const out = Object.assign(Object.create(null), { _: [] });
   for (let i = 0; i < args.length; i++) {
     const a = args[i];
     if (a.startsWith('--')) {
@@ -1267,9 +1267,55 @@ function main(argv) {
   }
 }
 
-try {
-  main(process.argv.slice(2).filter((a) => a !== '--debug'));
-} catch (err) {
-  if (process.argv.includes('--debug')) throw err;
-  fail(2, err && err.message ? err.message : String(err));
+function isMainEntry() {
+  if (!process.argv[1]) return false;
+  try {
+    const self = realpathSync(fileURLToPath(import.meta.url));
+    const entry = realpathSync(process.argv[1]);
+    return process.platform === 'win32' ? self.toLowerCase() === entry.toLowerCase() : self === entry;
+  } catch {
+    return false;
+  }
+}
+
+export {
+  LINT_SCHEMA,
+  LOCK_SCHEMA,
+  RECEIPT_SCHEMA,
+  RESULTS_SCHEMA,
+  STATUS_SCHEMA,
+  WITHDRAWN_SCHEMA,
+  WITHDRAW_REASONS,
+  authorOk,
+  authorTokenOf,
+  cleanIdent,
+  firstHeading,
+  headingLevel,
+  jcs,
+  jcsDigest,
+  lintText,
+  lockPathFor,
+  normIdent,
+  normText,
+  orchPathFor,
+  parseFlags,
+  referencedNumbers,
+  resultsPaths,
+  sectionEnd,
+  sentenceOf,
+  sha256DigestOk,
+  shQuote,
+  sriText,
+  staleSchema,
+  step5Body,
+  withdrawnPathFor,
+};
+
+if (isMainEntry()) {
+  try {
+    main(process.argv.slice(2).filter((a) => a !== '--debug'));
+  } catch (err) {
+    if (process.argv.includes('--debug')) throw err;
+    fail(2, err && err.message ? err.message : String(err));
+  }
 }

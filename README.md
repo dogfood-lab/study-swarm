@@ -13,6 +13,12 @@
   <img src="https://img.shields.io/badge/cited%20research-verified-1f6feb" alt="Cited research, verified">
 </p>
 
+<p align="center">
+
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/dogfood-lab/study-swarm/badge)](https://scorecard.dev/viewer/?uri=github.com/dogfood-lab/study-swarm)
+
+</p>
+
 **Ground design decisions in cited research — then verify the citations with a *different* model family before any of it becomes canon.**
 
 `study-swarm` is a protocol, not a tool. When you're making a substantial design decision with an LLM — a new product layer, an architecture choice, a "should we trust the model here" call — improvising from first principles ships designs that are stale, and citing papers from memory ships designs that rest on sources that don't exist or don't say what you think. study-swarm replaces both: dispatch parallel research agents, demand specific cited findings, and gate every citation through an **external verifier of a different model family** before it informs the design.
