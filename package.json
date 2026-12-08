@@ -30,7 +30,7 @@
     "node": ">=18"
   },
   "scripts": {
-    "test": "node scripts/smoke.mjs && node --test tests",
+    "test": "node scripts/smoke.mjs && node --test tests/unit.test.mjs tests/fuzz.test.mjs",
     "verify": "npm test"
   },
   "files": [
