@@ -2,6 +2,19 @@
 
 All notable changes to this project are documented here. The format is based on [Keep a Changelog](https://keepachangelog.com/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.1.1] - 2026-12-08
+
+### Security & Hardening
+
+- OpenSSF Scorecard and Best Practices hardening: added Scorecard workflow, Dependabot config, `CONTRIBUTING.md`, updated `SECURITY.md` disclosure policy, and added the OpenSSF Best Practices Passing badge.
+- Supply-chain pinning and workflow hardening: SHA-pinned GitHub Actions across CI, Release, Pages, and Scorecard workflows with minimal explicit permissions and `persist-credentials: false`, and updated `devalue` in `site/` to `5.9.3+`.
+- CLI hardening: escape backslashes in `shQuote`, use a null-prototype object in `parseFlags`, and guard CLI execution behind `isMainEntry()` for safe module imports.
+
+### Verification & Tooling
+
+- Added unit and `fast-check` fuzz test suites (`tests/unit.test.mjs`, `tests/fuzz.test.mjs`), CI verification (smoke, unit/fuzz tests, `npm audit`, packed-tarball verification), and `@dogfood-lab/atlas` repository map checks.
+- Regenerated the shipped example lockfiles (`examples/study-swarm-lock.lock.json`, `examples/study-swarm-canon-rollback.lock.json`) for `2.1.1`.
+
 ## [2.1.0] — 2026-09-24
 
 ### Added
