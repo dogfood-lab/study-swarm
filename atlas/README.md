@@ -1,25 +1,36 @@
 # study-swarm: how it works
 
-Mapped at 2026-09-30 from commit ab907f0 by Atlas 1.24.0.
+Mapped at 2026-12-08 from commit 69f06a1 by Atlas 1.24.0.
 
 ## What this is
 
-7 parts, in JavaScript (3 files), CSS (2 files), TypeScript (2 files) and Astro (1 file). Work enters through 4 doors; CI and Release each reach 2 parts, and CI is followed because a pull request goes through it. It publishes to npm. It deploys a site to GitHub Pages. People run study-swarm.
+7 parts, in JavaScript (5 files), CSS (2 files), TypeScript (2 files) and Astro (1 file). Work enters through 5 doors; CI and Release each reach 2 parts, and CI is followed because a pull request goes through it. It publishes to npm. It deploys a site to GitHub Pages. People run study-swarm.
 
-## What changed since 2026-09-25 (d537ad2)
+## What changed since 2026-09-30 (ab907f0)
 
-Nothing structural changed since 2026-09-25; 1 file changed content.
+- CI's pull request trigger now also names `package-lock.json` and `tests/**`.
+- CI's push trigger now also names `package-lock.json` and `tests/**`.
+- CI now also runs tests/.
+- And 2 more changes to doors.
+- bin/study-swarm.mjs is now also read by package-lock.json, tests/fuzz.test.mjs and tests/unit.test.mjs.
+- examples/study-swarm-lock.dispatch.md is now also read by tests/unit.test.mjs.
+- examples/study-swarm-lock.orchestration.json is now also read by tests/unit.test.mjs.
+- And 1 more new writer or reader of a place.
+- tests/fuzz.test.mjs is new and belongs to no part, so atlas check fails on it against the previous map.
+- tests/unit.test.mjs is new and belongs to no part, so atlas check fails on it against the previous map.
+- 6 files added and 9 changed content, across 4 parts.
 
 ## What comes in
 
-1. **CI.** On a pull request touching 7 paths; on a push to main touching 7 paths; or by hand. Runs bin/study-swarm.mjs and scripts/smoke.mjs.
-2. **Release.** When a tag matching `v*` is pushed. Runs bin/study-swarm.mjs and scripts/smoke.mjs.
+1. **CI.** On a pull request touching 9 paths; on a push to main touching 9 paths; or by hand. Runs bin/study-swarm.mjs, scripts/smoke.mjs and tests/.
+2. **Release.** When a tag matching `v*` is pushed. Runs bin/study-swarm.mjs, scripts/smoke.mjs and tests/.
 3. **Deploy site to GitHub Pages.** On a push to main touching 2 paths; or by hand. Runs site/astro.config.mjs and site/src/.
-4. **study-swarm** (a command people run). Runs bin/study-swarm.mjs.
+4. **OpenSSF Scorecard.** On a `branch_protection_rule` event; on a push to main; on a schedule (`30 1 * * 0`), Sunday at 01:30 UTC; or by hand. Runs no file this map can see.
+5. **study-swarm** (a command people run). Runs bin/study-swarm.mjs.
 
 ## What happens through CI
 
-1. The workflow runs bin/study-swarm.mjs in bin and scripts/smoke.mjs in scripts.
+1. The workflow runs bin/study-swarm.mjs in bin, scripts/smoke.mjs in scripts and tests/.
 
 ## Who reads the results
 
@@ -27,9 +38,11 @@ CI writes nothing this map can see.
 
 ## The other doors
 
-**Release** runs bin/study-swarm.mjs and scripts/smoke.mjs, and publishes to npm.
+**Release** runs bin/study-swarm.mjs, scripts/smoke.mjs and tests/, and publishes to npm.
 
 **Deploy site to GitHub Pages** runs site/astro.config.mjs and site/src/, and deploys the site.
+
+**OpenSSF Scorecard** runs no file this map can see and scans code with CodeQL.
 
 **study-swarm** (a command people run) runs bin/study-swarm.mjs.
 
@@ -40,7 +53,7 @@ CI writes nothing this map can see.
 
 ## What tends to change together
 
-- **bin/study-swarm.mjs** and **scripts/smoke.mjs** changed together in 9 of 11 commits, though neither part imports the other.
+- **bin/study-swarm.mjs** and **scripts/smoke.mjs** changed together in 9 of 12 commits, though neither part imports the other.
 
 Confidence is low: fewer than 30 qualifying commits in the window, and fewer than 25 source files reach 10 revisions.
 
@@ -48,7 +61,7 @@ Window: 180 days; a pair counts from 3 shared commits, since the window holds fe
 
 ## What no test touches
 
-No test files were found by name.
+- **scripts** is imported by no test.
 
 ## Written but never read
 
@@ -68,9 +81,7 @@ People write .github/, assets/, examples/, the repository root and site/; 6 writ
 
 ## Where to start
 
-.github/workflows/ci.yml → bin/study-swarm.mjs
-
-Read those in order to follow one pull request end to end.
+Start at bin/study-swarm.mjs to follow one run of study-swarm end to end. This path follows study-swarm (a command people run) from its entry, since CI runs only tests and scripts that import no code here.
 
 ## What this map cannot see
 
@@ -79,6 +90,7 @@ Read those in order to follow one pull request end to end.
 - 1 write and 12 reads go to a path their caller passes, not to this repository.
 - 2 reads go to the directory the command is run in or a path their caller passes, not to this repository.
 - 2 reads go to the directory the command is run in, not to this repository.
+- 2 files belong to no part: tests/fuzz.test.mjs and tests/unit.test.mjs.
 - Statistics confidence is low: fewer than 30 qualifying commits in the window, and fewer than 25 source files reach 10 revisions.
 
 Regenerate with `npx --yes @dogfood-lab/atlas map`.

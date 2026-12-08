@@ -29,30 +29,102 @@
   ],
   "changes": {
     "fileCounts": {
-      "added": 0,
-      "changed": 1,
+      "added": 6,
+      "changed": 9,
       "moved": 0,
-      "parts": 1,
+      "parts": 4,
       "removed": 0
     },
     "items": [
       {
+        "kind": "door",
+        "sentence": "CI's pull request trigger now also names `package-lock.json` and `tests/**`.",
+        "subjects": [
+          ".github/workflows/ci.yml"
+        ]
+      },
+      {
+        "kind": "door",
+        "sentence": "CI's push trigger now also names `package-lock.json` and `tests/**`.",
+        "subjects": [
+          ".github/workflows/ci.yml"
+        ]
+      },
+      {
+        "kind": "door",
+        "sentence": "CI now also runs tests/.",
+        "subjects": [
+          ".github/workflows/ci.yml",
+          "tests/"
+        ]
+      },
+      {
+        "kind": "door",
+        "sentence": "And 2 more changes to doors.",
+        "subjects": []
+      },
+      {
+        "kind": "landing",
+        "sentence": "bin/study-swarm.mjs is now also read by package-lock.json, tests/fuzz.test.mjs and tests/unit.test.mjs.",
+        "subjects": [
+          "bin/study-swarm.mjs",
+          "package-lock.json",
+          "tests/fuzz.test.mjs",
+          "tests/unit.test.mjs"
+        ]
+      },
+      {
+        "kind": "landing",
+        "sentence": "examples/study-swarm-lock.dispatch.md is now also read by tests/unit.test.mjs.",
+        "subjects": [
+          "examples/study-swarm-lock.dispatch.md",
+          "tests/unit.test.mjs"
+        ]
+      },
+      {
+        "kind": "landing",
+        "sentence": "examples/study-swarm-lock.orchestration.json is now also read by tests/unit.test.mjs.",
+        "subjects": [
+          "examples/study-swarm-lock.orchestration.json",
+          "tests/unit.test.mjs"
+        ]
+      },
+      {
+        "kind": "landing",
+        "sentence": "And 1 more new writer or reader of a place.",
+        "subjects": []
+      },
+      {
+        "kind": "unassigned",
+        "sentence": "tests/fuzz.test.mjs is new and belongs to no part, so atlas check fails on it against the previous map.",
+        "subjects": [
+          "tests/fuzz.test.mjs"
+        ]
+      },
+      {
+        "kind": "unassigned",
+        "sentence": "tests/unit.test.mjs is new and belongs to no part, so atlas check fails on it against the previous map.",
+        "subjects": [
+          "tests/unit.test.mjs"
+        ]
+      },
+      {
         "kind": "counts",
-        "sentence": "Nothing structural changed since 2026-09-25; 1 file changed content.",
+        "sentence": "6 files added and 9 changed content, across 4 parts.",
         "subjects": []
       }
     ],
     "since": {
-      "commit": "d537ad29d4c7842401ff2b6acf93a6591c82cc45",
-      "generatedAt": "2026-09-25T07:22:06.018Z"
+      "commit": "ab907f069a04bc66c55783a0127c8a693963ebb9",
+      "generatedAt": "2026-09-30T20:06:30.539Z"
     },
-    "unchanged": true
+    "unchanged": false
   },
   "changesTogether": [
     {
       "a": "bin/study-swarm.mjs",
       "b": "scripts/smoke.mjs",
-      "either": 11,
+      "either": 12,
       "partLabels": [
         "bin",
         "scripts"
@@ -70,9 +142,9 @@
     "Window: 180 days; a pair counts from 3 shared commits, since the window holds fewer than 30 qualifying commits."
   ],
   "changesTogetherWithTests": 0,
-  "commit": "ab907f069a04bc66c55783a0127c8a693963ebb9",
+  "commit": "69f06a1c23ee929b32cac9399f64faf0f667e705",
   "defaultBranch": "main",
-  "derived": "7 parts, in JavaScript (3 files), CSS (2 files), TypeScript (2 files) and Astro (1 file). Work enters through 4 doors; CI and Release each reach 2 parts, and CI is followed because a pull request goes through it. It publishes to npm. It deploys a site to GitHub Pages. People run study-swarm.",
+  "derived": "7 parts, in JavaScript (5 files), CSS (2 files), TypeScript (2 files) and Astro (1 file). Work enters through 5 doors; CI and Release each reach 2 parts, and CI is followed because a pull request goes through it. It publishes to npm. It deploys a site to GitHub Pages. People run study-swarm.",
   "doors": [
     {
       "checks": [],
@@ -97,15 +169,16 @@
       ],
       "runs": [
         "bin/study-swarm.mjs",
-        "scripts/smoke.mjs"
+        "scripts/smoke.mjs",
+        "tests/"
       ],
-      "runsCount": 2,
+      "runsCount": 3,
       "runsMore": 0,
       "sends": [],
       "stages": [],
       "triggers": [
-        "on a pull request touching 7 paths",
-        "on a push to main touching 7 paths",
+        "on a pull request touching 9 paths",
+        "on a push to main touching 9 paths",
         "or by hand"
       ]
     },
@@ -132,9 +205,10 @@
       ],
       "runs": [
         "bin/study-swarm.mjs",
-        "scripts/smoke.mjs"
+        "scripts/smoke.mjs",
+        "tests/"
       ],
-      "runsCount": 2,
+      "runsCount": 3,
       "runsMore": 0,
       "sends": [
         "publishes to npm"
@@ -179,6 +253,30 @@
       "checks": [],
       "checksCount": 0,
       "checksMore": 0,
+      "file": ".github/workflows/scorecard.yml",
+      "id": ".github/workflows/scorecard.yml",
+      "landings": [],
+      "name": "OpenSSF Scorecard",
+      "pushes": false,
+      "reach": [],
+      "runs": [],
+      "runsCount": 0,
+      "runsMore": 0,
+      "sends": [
+        "scans code with CodeQL"
+      ],
+      "stages": [],
+      "triggers": [
+        "on a `branch_protection_rule` event",
+        "on a push to main",
+        "on a schedule (`30 1 * * 0`), Sunday at 01:30 UTC",
+        "or by hand"
+      ]
+    },
+    {
+      "checks": [],
+      "checksCount": 0,
+      "checksMore": 0,
       "file": "package.json",
       "id": "package.json#study-swarm",
       "kind": "command",
@@ -208,13 +306,14 @@
   "edges": [],
   "engine": "1.24.0",
   "generated": [],
-  "generatedAt": "2026-09-30T20:06:30.539Z",
+  "generatedAt": "2026-12-08T23:10:36.614Z",
   "limits": [
     "6 writes and 31 reads use paths built at run time and are not named here.",
     "110 writes and 20 reads go to a temporary directory, not to this repository.",
     "1 write and 12 reads go to a path their caller passes, not to this repository.",
     "2 reads go to the directory the command is run in or a path their caller passes, not to this repository.",
     "2 reads go to the directory the command is run in, not to this repository.",
+    "2 files belong to no part: tests/fuzz.test.mjs and tests/unit.test.mjs.",
     "Statistics confidence is low: fewer than 30 qualifying commits in the window, and fewer than 25 source files reach 10 revisions."
   ],
   "mainDoor": ".github/workflows/ci.yml",
@@ -231,25 +330,29 @@
   "readers": [],
   "repo": "dogfood-lab/study-swarm",
   "sequences": [],
-  "startDoor": ".github/workflows/ci.yml",
+  "startDoor": "package.json#study-swarm",
   "startHere": [
-    ".github/workflows/ci.yml",
     "bin/study-swarm.mjs"
   ],
+  "startReason": "This path follows study-swarm (a command people run) from its entry, since CI runs only tests and scripts that import no code here.",
   "summary": null,
   "summaryFrom": null,
-  "testFiles": 0,
+  "testFiles": 2,
   "testedBy": {
-    "bin": 0,
+    "bin": 2,
     "scripts": 0
   },
   "unnamedWrites": 6,
   "unread": [],
   "unreadFiles": 0,
   "unreadNote": [],
-  "untested": [],
-  "untestedNote": [
-    "No test files were found by name."
+  "untested": [
+    {
+      "part": "scripts",
+      "partLabel": "scripts",
+      "testedBy": 0
+    }
   ],
+  "untestedNote": [],
   "written": 0
 }

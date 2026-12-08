@@ -9,16 +9,24 @@
       "externals": 0,
       "files": [
         {
-          "hash": "e466ffaebc7369f60773c76642abdae91898263bc942c863df7965e1cf5bc867",
+          "hash": "25f9af2d9cdadc8042957ca75e3a4530e36368e996e23acb683b6cc1d9933e9b",
+          "path": ".github/dependabot.yml"
+        },
+        {
+          "hash": "fcfb5f343a20037180df4cf44c46cf70e56d2b0c79edcf2c9d624687cb993864",
           "path": ".github/workflows/ci.yml"
         },
         {
-          "hash": "ce9626aabe87fc644cf2460ec1fc357658dd06e69bc7dad9790fc316665585f3",
+          "hash": "8c3ee51dec8d625aaefe2feb9c4f51b1ad2a52efaef2f7518353c832d9c5c45c",
           "path": ".github/workflows/pages.yml"
         },
         {
-          "hash": "fa434f89a2263e3e1c88e675c68e9e9de9e5d21b0642bb284e954c98de00510b",
+          "hash": "8440962843ac6b9d80bce5104c159c81eeaf8481ae14f48fecf429035668f2e8",
           "path": ".github/workflows/release.yml"
+        },
+        {
+          "hash": "22807b0bbf194d4ada61529b5f2b7fb880b1938b4a284b69637eeea861d0fc07",
+          "path": ".github/workflows/scorecard.yml"
         }
       ],
       "globs": [
@@ -67,6 +75,31 @@
         {
           "entry": "main",
           "entryRule": 1,
+          "exports": [
+            "authorOk",
+            "authorTokenOf",
+            "cleanIdent",
+            "firstHeading",
+            "headingLevel",
+            "jcs",
+            "jcsDigest",
+            "lintText",
+            "lockPathFor",
+            "normIdent",
+            "normText",
+            "orchPathFor",
+            "parseFlags",
+            "referencedNumbers",
+            "resultsPaths",
+            "sectionEnd",
+            "sentenceOf",
+            "shQuote",
+            "sha256DigestOk",
+            "sriText",
+            "staleSchema",
+            "step5Body",
+            "withdrawnPathFor"
+          ],
           "failurePaths": [
             {
               "in": "protocolHash",
@@ -159,15 +192,20 @@
               "line": 1242
             },
             {
+              "in": "isMainEntry",
               "kind": "catch",
-              "line": 1272
+              "line": 1276
+            },
+            {
+              "kind": "catch",
+              "line": 1317
             },
             {
               "kind": "throw",
-              "line": 1273
+              "line": 1318
             }
           ],
-          "hash": "9e8b230cd1ef1f02cb89a82e5637f66ecd6c708667b3d58d7ef84d26c64ef047",
+          "hash": "98754d081fbf7f51260b8807c18d710bd4bec153e13a12c9cb9b9a1f966d3ded",
           "path": "bin/study-swarm.mjs",
           "sequences": [
             {
@@ -206,7 +244,7 @@
                   "target": null
                 }
               ],
-              "exported": false,
+              "exported": true,
               "invokedAtTopLevel": false,
               "isDefaultExport": false,
               "name": "normText"
@@ -220,7 +258,7 @@
                   "via": "normText"
                 }
               ],
-              "exported": false,
+              "exported": true,
               "invokedAtTopLevel": false,
               "isDefaultExport": false,
               "name": "sriText"
@@ -235,7 +273,7 @@
                   "via": "normText"
                 }
               ],
-              "exported": false,
+              "exported": true,
               "invokedAtTopLevel": false,
               "isDefaultExport": false,
               "name": "jcs"
@@ -250,7 +288,7 @@
                   "via": "normText"
                 }
               ],
-              "exported": false,
+              "exported": true,
               "invokedAtTopLevel": false,
               "isDefaultExport": false,
               "name": "jcsDigest"
@@ -493,7 +531,10 @@
       "outsideReads": 16,
       "outsideWrites": 1,
       "role": "code",
-      "testedBy": 0,
+      "testRunners": [
+        "node --test"
+      ],
+      "testedBy": 2,
       "unresolvedSites": 0
     },
     {
@@ -560,12 +601,16 @@
       "externals": 0,
       "files": [
         {
-          "hash": "4f1538543da036428e22e26823ff71a4712d421491b96bd3f96b1e479cd98619",
+          "hash": "e95c39b92c716d8103b661a7b16177688fc70e6cacf0463917e4ad83744ee329",
           "path": ".gitignore"
         },
         {
           "hash": "962c850d7f37e63badbbb5b5214d20eac288714b4ef4dc4b93dafae6e705d03f",
           "path": "CHANGELOG.md"
+        },
+        {
+          "hash": "fdaed56c70d48eadd04d77270e91b91781f46fbdd52e564b9c60f561683b57e3",
+          "path": "CONTRIBUTING.md"
         },
         {
           "hash": "1dec494fa3e8fe15e27748041c8b9113ba251ea998526ca3112303e622b81989",
@@ -596,7 +641,7 @@
           "path": "README.ja.md"
         },
         {
-          "hash": "8a0057c81e8a2ad54ced4ce1ddc1335010e785d116ca91e75d6d19c5f29d4aa7",
+          "hash": "3caf9cf8608ba4b07948b4a49f52f2b73953d2d438fee55385dc370405aa9639",
           "path": "README.md"
         },
         {
@@ -608,7 +653,7 @@
           "path": "README.zh.md"
         },
         {
-          "hash": "a02425e3209e65598b38eb708449812a246ff58f8a9941ac15d012ec40831fe6",
+          "hash": "3595f70373a19fdeb8469eed2be3aac8affa092f0af68f828b69dd307c3252bc",
           "path": "SECURITY.md"
         },
         {
@@ -616,7 +661,11 @@
           "path": "SHIP_GATE.md"
         },
         {
-          "hash": "484b48759b4485596d1b3641fb70a2932ef50fb119ddbec1c1a6ca4f986d66fc",
+          "hash": "39853a78d30f61543a924a742aa3e54f5a3b8e9c6d7da1f1d504ac3359f100c5",
+          "path": "package-lock.json"
+        },
+        {
+          "hash": "ddd3aa693ccad09be8a81ce1097dc0b866ccf51e3c678297031af74fcd4be44f",
           "path": "package.json"
         }
       ],
@@ -627,7 +676,8 @@
       "name": "root",
       "origin": "authored",
       "role": "config",
-      "testedBy": 0,
+      "testedBy": 1,
+      "testedByScript": true,
       "unresolvedSites": 0
     },
     {
@@ -1096,7 +1146,7 @@
           "path": "site/astro.config.mjs"
         },
         {
-          "hash": "50c88cefc9f2f190879d1a1e319ca52d36d583dbf1ac2bcb0ffda572c5e9bd87",
+          "hash": "b63c63ebdd7f52f20f56391ca080e0ddfe8b360278c78a587c806bfda8f932e4",
           "path": "site/package-lock.json"
         },
         {
@@ -1185,6 +1235,22 @@
           "dir": "",
           "job": "verify",
           "programs": [
+            "npm"
+          ],
+          "step": "Install dev dependencies"
+        },
+        {
+          "dir": "",
+          "job": "verify",
+          "programs": [
+            "npm"
+          ],
+          "step": "Security audit"
+        },
+        {
+          "dir": "",
+          "job": "verify",
+          "programs": [
             "npx"
           ],
           "step": "Atlas check"
@@ -1193,9 +1259,9 @@
           "dir": "",
           "job": "verify",
           "programs": [
-            "node"
+            "npm"
           ],
-          "step": "Smoke-test the CLI"
+          "step": "Run test suite (smoke + unit + fast-check fuzz)"
         },
         {
           "dir": "",
@@ -1283,9 +1349,15 @@
           "job": "verify",
           "path": "scripts/smoke.mjs",
           "runKind": "executes"
+        },
+        {
+          "directory": true,
+          "job": "verify",
+          "path": "tests/",
+          "runKind": "executes"
         }
       ],
-      "runsCount": 2,
+      "runsCount": 3,
       "secrets": [],
       "sends": {
         "deploysPages": false,
@@ -1300,16 +1372,12 @@
       "stages": [],
       "tests": [
         {
+          "files": 2,
           "job": "verify",
-          "ran": [
-            "bin/study-swarm.mjs",
-            "scripts/smoke.mjs"
-          ],
-          "runner": null,
-          "step": "Smoke-test the CLI",
+          "runner": "node --test",
+          "step": "Run test suite (smoke + unit + fast-check fuzz)",
           "through": [
-            "scripts/smoke.mjs",
-            "bin/study-swarm.mjs"
+            "npm test"
           ]
         }
       ],
@@ -1322,8 +1390,10 @@
             "atlas/**",
             "bin/**",
             "examples/**",
+            "package-lock.json",
             "package.json",
-            "scripts/**"
+            "scripts/**",
+            "tests/**"
           ]
         },
         {
@@ -1337,8 +1407,10 @@
             "atlas/**",
             "bin/**",
             "examples/**",
+            "package-lock.json",
             "package.json",
-            "scripts/**"
+            "scripts/**",
+            "tests/**"
           ]
         },
         {
@@ -1521,9 +1593,9 @@
           "dir": "",
           "job": "release",
           "programs": [
-            "node"
+            "npm"
           ],
-          "step": "Smoke-test the CLI"
+          "step": "Install dev dependencies & run tests"
         },
         {
           "dir": "",
@@ -1624,9 +1696,15 @@
           "job": "release",
           "path": "scripts/smoke.mjs",
           "runKind": "executes"
+        },
+        {
+          "directory": true,
+          "job": "release",
+          "path": "tests/",
+          "runKind": "executes"
         }
       ],
-      "runsCount": 2,
+      "runsCount": 3,
       "secrets": [],
       "sends": {
         "deploysPages": false,
@@ -1650,16 +1728,12 @@
       "stages": [],
       "tests": [
         {
+          "files": 2,
           "job": "release",
-          "ran": [
-            "bin/study-swarm.mjs",
-            "scripts/smoke.mjs"
-          ],
-          "runner": null,
-          "step": "Smoke-test the CLI",
+          "runner": "node --test",
+          "step": "Install dev dependencies & run tests",
           "through": [
-            "scripts/smoke.mjs",
-            "bin/study-swarm.mjs"
+            "npm test"
           ]
         }
       ],
@@ -1674,6 +1748,81 @@
       "uses": [
         "actions/checkout",
         "actions/setup-node"
+      ],
+      "usesWorkflowToken": false
+    },
+    {
+      "checksCount": 0,
+      "commands": [],
+      "elsewhere": [],
+      "file": ".github/workflows/scorecard.yml",
+      "jobs": [
+        {
+          "basis": "declared",
+          "name": "analysis",
+          "runsOn": [
+            {
+              "labels": [
+                "ubuntu-latest"
+              ],
+              "platform": {
+                "cpu": "x64",
+                "libc": "glibc",
+                "os": "linux"
+              }
+            }
+          ]
+        }
+      ],
+      "landings": [],
+      "mentions": [],
+      "name": "OpenSSF Scorecard",
+      "permissions": [
+        "actions:read",
+        "contents:read",
+        "id-token:write",
+        "security-events:write"
+      ],
+      "pushes": false,
+      "reach": [],
+      "readers": [],
+      "runs": [],
+      "runsCount": 0,
+      "secrets": [],
+      "sends": {
+        "deploysPages": false,
+        "dispatchesTo": [],
+        "opensIssues": false,
+        "opensIssuesOnFailure": false,
+        "opensPullRequests": false,
+        "publishes": false,
+        "publishesTo": [],
+        "releases": false
+      },
+      "stages": [],
+      "triggers": [
+        {
+          "event": "branch_protection_rule"
+        },
+        {
+          "branches": [
+            "main"
+          ],
+          "event": "push"
+        },
+        {
+          "cron": "30 1 * * 0",
+          "event": "schedule"
+        },
+        {
+          "event": "workflow_dispatch"
+        }
+      ],
+      "uses": [
+        "actions/checkout",
+        "actions/upload-artifact",
+        "github/codeql-action/upload-sarif",
+        "ossf/scorecard-action"
       ],
       "usesWorkflowToken": false
     },
@@ -1729,8 +1878,8 @@
   ],
   "engine": "1.24.0",
   "generatedFrom": {
-    "commit": "ab907f069a04bc66c55783a0127c8a693963ebb9",
-    "tracked": 46
+    "commit": "69f06a1c23ee929b32cac9399f64faf0f667e705",
+    "tracked": 52
   },
   "landings": [
     {
@@ -1765,9 +1914,26 @@
     {
       "readers": [
         {
+          "by": "package-lock.json",
+          "call": "literal",
+          "confidence": "text"
+        },
+        {
           "by": "scripts/smoke.mjs",
           "call": "literal",
           "confidence": "ast"
+        },
+        {
+          "by": "tests/fuzz.test.mjs",
+          "call": "literal",
+          "confidence": "ast",
+          "fromTests": true
+        },
+        {
+          "by": "tests/unit.test.mjs",
+          "call": "literal",
+          "confidence": "ast",
+          "fromTests": true
         }
       ],
       "target": "bin/study-swarm.mjs",
@@ -1801,6 +1967,12 @@
           "by": "scripts/smoke.mjs",
           "call": "literal",
           "confidence": "ast"
+        },
+        {
+          "by": "tests/unit.test.mjs",
+          "call": "literal",
+          "confidence": "ast",
+          "fromTests": true
         }
       ],
       "target": "examples/study-swarm-lock.dispatch.md",
@@ -1812,6 +1984,12 @@
           "by": "scripts/smoke.mjs",
           "call": "literal",
           "confidence": "ast"
+        },
+        {
+          "by": "tests/unit.test.mjs",
+          "call": "literal",
+          "confidence": "ast",
+          "fromTests": true
         }
       ],
       "target": "examples/study-swarm-lock.orchestration.json",
@@ -1823,6 +2001,12 @@
           "by": "scripts/smoke.mjs",
           "call": "literal",
           "confidence": "ast"
+        },
+        {
+          "by": "tests/unit.test.mjs",
+          "call": "literal",
+          "confidence": "ast",
+          "fromTests": true
         }
       ],
       "target": "examples/study-swarm-self.dispatch.md",
@@ -1880,6 +2064,29 @@
   "overlaps": [],
   "submodules": [],
   "symlinks": [],
-  "testFiles": 0,
-  "unassigned": []
+  "testFiles": 2,
+  "unassigned": [
+    {
+      "hash": "c6c8771ae06f4cfb864d3f05cfee99dbd9ecff5cd05a7be83f4cba96a07c5c7b",
+      "importsFiles": [
+        "bin/study-swarm.mjs"
+      ],
+      "path": "tests/fuzz.test.mjs",
+      "spawns": [
+        "bin/study-swarm.mjs"
+      ],
+      "testFramework": "node --test"
+    },
+    {
+      "hash": "a4f11f444b4febf4a8b545b273ac19a4496eaa8ff31073b918301261e1aad992",
+      "importsFiles": [
+        "bin/study-swarm.mjs"
+      ],
+      "path": "tests/unit.test.mjs",
+      "spawns": [
+        "bin/study-swarm.mjs"
+      ],
+      "testFramework": "node --test"
+    }
+  ]
 }
