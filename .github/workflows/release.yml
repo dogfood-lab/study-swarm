@@ -43,7 +43,24 @@ jobs:
           mkdir -p "$SANDBOX"
           pushd "$SANDBOX" >/dev/null
           echo '{"name":"npm-cli-sandbox","version":"0.0.0","private":true}' > package.json
-          npm install --no-save --no-audit --no-fund --silent 'npm@11.5.1'
+
+          ok=0
+          for attempt in 1 2 3; do
+            if npm install --no-save --no-audit --no-fund --silent --ignore-scripts 'npm@11.5.1'; then
+              ok=1
+              break
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              wait_s=$((attempt * 10))
+              echo "::warning::npm@11.5.1 OIDC-sandbox install attempt ${attempt} failed — sleeping ${wait_s}s before retry (transient registry/network issue; nothing has published yet, so a retry here is always safe)."
+              sleep "$wait_s"
+            fi
+          done
+          if [ "$ok" -ne 1 ]; then
+            echo "::error::Failed to install npm@11.5.1 into the OIDC sandbox after 3 attempts. Nothing has been published yet (this is the first step of the job) — re-run the workflow once the registry/network issue clears."
+            exit 1
+          fi
+
           popd >/dev/null
           echo "$SANDBOX/node_modules/.bin" >> "$GITHUB_PATH"
           "$SANDBOX/node_modules/.bin/npm" --version
