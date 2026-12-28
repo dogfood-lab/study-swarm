@@ -290,13 +290,9 @@ function step5Body(lines) {
   return lines.slice(s + 1, sectionEnd(lines, s)).join('\n');
 }
 
-// Check one dispatch's text. Returns a structured result; never exits. `strict` adds the Step-5
-// orphan-citation check (opt-in, so the default CI gate stays stable).
-function lintText(label, raw, strict) {
-  const lines = raw.split(/\r?\n/);
-  const problems = []; // { finding, line, rule, message }
-  const add = (rule, message, line = null, finding = null) => problems.push({ finding, line, rule, message });
-
+// Extract the Step 3 "Research grounding" section and its numbered findings (outside fenced
+// code blocks). Shared by lintText() and sentenceOf() so Step 3 parsing has one source of truth.
+function extractResearchFindings(lines) {
   // Find the "Research grounding" heading whose TEXT ends with that phrase (last wins, outside fences),
   // so a title or fenced snippet that merely mentions "research grounding" can't shadow it.
   let start = -1;
@@ -305,10 +301,7 @@ function lintText(label, raw, strict) {
     const h = line.match(/^#{1,6}\s+(.*?)\s*$/);
     if (h && /research grounding$/i.test(h[1])) start = i;
   });
-  if (start === -1) {
-    add('no-section', 'no "Research grounding" section found — every dispatch needs one (Step 3).');
-    return { file: label, ok: false, findingCount: 0, problems, findings: [] };
-  }
+  if (start === -1) return { start: -1, section: [], findings: [], bannedHits: [], inFence: false };
   const end = sectionEnd(lines, start);
   const section = lines.slice(start + 1, end);
 
@@ -324,7 +317,26 @@ function lintText(label, raw, strict) {
     if (BANNED.test(l)) bannedHits.push({ line: start + 2 + idx, text: l });
   });
   if (cur) findings.push(cur);
-  if (unclosed) add('unclosed-fence', 'Research grounding has an unclosed code fence, so the lines after it were not checked.', start + 1 + section.length);
+  return { start, section, findings, bannedHits, inFence: unclosed };
+}
+
+function formatFindingSentence(text) {
+  return String(text || '').replace(/^\s*\d+\.\s+/, '').replace(/\*\*/g, '').replace(/\s+/g, ' ').trim().slice(0, 280);
+}
+
+// Check one dispatch's text. Returns a structured result; never exits. `strict` adds the Step-5
+// orphan-citation check (opt-in, so the default CI gate stays stable).
+function lintText(label, raw, strict) {
+  const lines = raw.split(/\r?\n/);
+  const problems = []; // { finding, line, rule, message }
+  const add = (rule, message, line = null, finding = null) => problems.push({ finding, line, rule, message });
+
+  const { start, section, findings, bannedHits, inFence } = extractResearchFindings(lines);
+  if (start === -1) {
+    add('no-section', 'no "Research grounding" section found — every dispatch needs one (Step 3).');
+    return { file: label, ok: false, findingCount: 0, problems, findings: [] };
+  }
+  if (inFence) add('unclosed-fence', 'Research grounding has an unclosed code fence, so the lines after it were not checked.', start + 1 + section.length);
 
   if (findings.length === 0) add('no-findings', 'Research grounding has no numbered findings.');
 
@@ -353,7 +365,7 @@ function lintText(label, raw, strict) {
     }
     if (identifiers.length === 0) add('missing-id', `finding ${n}: missing an identifier (arXiv:NNNN.NNNNN, DOI, URL, or RFC number).`, f.line, n);
     const ym = fNoIds.match(YEAR);
-    parsed.push({ finding: n, year: ym ? ym[0] : null, identifier: identifiers[0] || null, identifiers });
+    parsed.push({ finding: n, year: ym ? ym[0] : null, identifier: identifiers[0] || null, identifiers, text: formatFindingSentence(f.text) });
   });
 
   // Banned gesture anywhere in the section (outside fences): a finding STATES its result,
@@ -1041,11 +1053,15 @@ function cmdWithdraw(args) {
     const sidePath = withdrawnPathFor(d.path);
     if (existsSync(sidePath)) {
       if (!body || typeof body !== 'object' || Array.isArray(body)) fail(2, `sidecar is not a JSON object: ${sidePath}`);
+      const stale = staleSchema(body, WITHDRAWN_SCHEMA, 'sidecar', sidePath);
+      if (stale) fail(1, stale);
       if (typeof body.withdrawn_sha256 !== 'string' || body.withdrawn_sha256 !== withSha(body, 'withdrawn_sha256').withdrawn_sha256) {
         fail(1, `${sidePath}: withdrawn_sha256 self-integrity mismatch (the sidecar was hand-edited). Refusing to withdraw over it.`);
       }
+      if (!Array.isArray(body.withdrawals)) fail(1, `${sidePath}: sidecar withdrawals is not an array. Refusing to withdraw over it.`);
+      if (!Array.isArray(body.audit_trail)) fail(1, `${sidePath}: sidecar audit_trail is not an array. Refusing to withdraw over it.`);
     }
-    const existing = (body.withdrawals || []).find((w) => w && w.identifier === want);
+    const existing = body.withdrawals.find((w) => w && typeof w === 'object' && w.identifier === want);
     // Idempotent: an identical withdrawal (same id + reason + detail + finding numbers, still
     // withdrawn) is a no-op. The findings array is part of the identity so that re-withdrawing
     // after the dispatch was edited (a citation moved to a different finding #) refreshes the
@@ -1145,15 +1161,26 @@ function requalifyStatus(f) {
     try { stored = JSON.parse(readFileSync(sc, 'utf8')); }
     catch (err) { problems.push(`${sc}: not valid JSON (${err.message})`); continue; }
     if (!stored || typeof stored !== 'object' || Array.isArray(stored)) { problems.push(`${sc}: sidecar is not a JSON object`); continue; }
+    const stale = staleSchema(stored, WITHDRAWN_SCHEMA, 'sidecar', sc);
+    if (stale) { problems.push(stale); continue; }
+    if (typeof stored.withdrawn_sha256 !== 'string' || stored.withdrawn_sha256 !== withSha(stored, 'withdrawn_sha256').withdrawn_sha256) {
+      problems.push(`${sc}: withdrawn_sha256 self-integrity mismatch (the sidecar was hand-edited)`);
+    }
+    if (!Array.isArray(stored.withdrawals)) {
+      problems.push(`${sc}: sidecar withdrawals is not an array`);
+      continue;
+    }
     const entries = [];
-    for (const w of stored.withdrawals || []) {
-      if (!w || typeof w !== 'object') { problems.push(`${sc}: a withdrawals entry is not an object`); continue; }
+    for (const w of stored.withdrawals) {
+      if (!w || typeof w !== 'object' || Array.isArray(w)) { problems.push(`${sc}: a withdrawals entry is not an object`); continue; }
       const status = w.status === 'resolved' ? 'resolved' : 'withdrawn';
       totals[status] += 1;
       if (w.reason) by_reason[w.reason] = (by_reason[w.reason] || 0) + 1;
-      const mode = status === 'resolved' && w.resolution ? w.resolution.mode : null;
+      const mode = status === 'resolved' && w.resolution && typeof w.resolution === 'object' ? w.resolution.mode : null;
       if (mode) by_mode[mode] = (by_mode[mode] || 0) + 1;
-      entries.push({ identifier: w.identifier, reason: w.reason, status, mode, findings: w.findings || [] });
+      const findings = Array.isArray(w.findings) ? w.findings : [];
+      if (!Array.isArray(w.findings)) problems.push(`${sc}: a withdrawals entry has non-array findings`);
+      entries.push({ identifier: w.identifier, reason: w.reason, status, mode, findings });
     }
     dispatches.push({ dispatch: openableDispatch(sc, stored.dispatch), sidecar: sc, withdrawals: entries });
   }
@@ -1206,9 +1233,15 @@ function requalifyCheck(f) {
     if (typeof stored.withdrawn_sha256 !== 'string' || stored.withdrawn_sha256 !== withSha(stored, 'withdrawn_sha256').withdrawn_sha256) {
       problems.push(`${sc}: withdrawn_sha256 self-integrity mismatch (the sidecar was hand-edited)`);
     }
-    for (const w of stored.withdrawals || []) {
-      if (!w || typeof w !== 'object') { problems.push(`${sc}: a withdrawals entry is not an object`); continue; }
-      if (w.status === 'withdrawn') halts.push({ sidecar: sc, dispatch: openableDispatch(sc, stored.dispatch), identifier: w.identifier, reason: w.reason, findings: w.findings });
+    if (!Array.isArray(stored.withdrawals)) {
+      problems.push(`${sc}: sidecar withdrawals is not an array`);
+      continue;
+    }
+    for (const w of stored.withdrawals) {
+      if (!w || typeof w !== 'object' || Array.isArray(w)) { problems.push(`${sc}: a withdrawals entry is not an object`); continue; }
+      const findings = Array.isArray(w.findings) ? w.findings : [];
+      if (!Array.isArray(w.findings)) problems.push(`${sc}: a withdrawals entry has non-array findings`);
+      if (w.status === 'withdrawn') halts.push({ sidecar: sc, dispatch: openableDispatch(sc, stored.dispatch), identifier: w.identifier, reason: w.reason, findings });
       else if (w.status === 'resolved') resolvedCount += 1;
     }
   }
@@ -1248,10 +1281,14 @@ function requalifyResolve(f) {
   try { body = JSON.parse(readFileSync(scPath, 'utf8')); }
   catch (err) { fail(2, `cannot read sidecar ${scPath}: ${err && err.code ? err.code : err.message}`); }
   if (!body || typeof body !== 'object' || Array.isArray(body)) fail(2, `sidecar is not a JSON object: ${scPath}`);
+  const stale = staleSchema(body, WITHDRAWN_SCHEMA, 'sidecar', scPath);
+  if (stale) fail(1, stale);
   if (typeof body.withdrawn_sha256 !== 'string' || body.withdrawn_sha256 !== withSha(body, 'withdrawn_sha256').withdrawn_sha256) {
     fail(1, `${scPath}: withdrawn_sha256 self-integrity mismatch (the sidecar was hand-edited). Refusing to resolve it.`);
   }
-  const entry = (body.withdrawals || []).find((w) => w && w.identifier === want);
+  if (!Array.isArray(body.withdrawals)) fail(1, `${scPath}: sidecar withdrawals is not an array. Refusing to resolve it.`);
+  if (!Array.isArray(body.audit_trail)) fail(1, `${scPath}: sidecar audit_trail is not an array. Refusing to resolve it.`);
+  const entry = body.withdrawals.find((w) => w && typeof w === 'object' && w.identifier === want);
   if (!entry) fail(2, `no evidence-withdrawn flag for ${identifier} (normalized: ${want}) on ${dispatch}`);
 
   if (entry.status === 'resolved') { // Idempotent: re-resolving is a no-op, no new audit entry (C7).
@@ -1297,17 +1334,14 @@ function firstHeading(raw) {
 }
 
 function sentenceOf(raw, n) {
-  const re = new RegExp('^\\s*' + n + '\\.\\s+(.*)$');
-  let sentence = '';
-  scanFenceLines(String(raw).split(/\r?\n/), (line, _i, inFence) => {
-    if (inFence) return;
-    const m = re.exec(line);
-    if (m) {
-      sentence = m[1].replace(/\*\*/g, '').replace(/\s+/g, ' ').trim().slice(0, 280);
-      return false;
-    }
-  });
-  return sentence;
+  const target = Number(n);
+  const { findings } = extractResearchFindings(String(raw || '').split(/\r?\n/));
+  for (let i = 0; i < findings.length; i++) {
+    const declared = /^(\d+)\.\s/.exec(findings[i].text.trim());
+    const num = declared ? Number(declared[1]) : i + 1;
+    if (num === target) return formatFindingSentence(findings[i].text);
+  }
+  return '';
 }
 
 function buildResults(dispatchPath) {
@@ -1321,7 +1355,11 @@ function buildResults(dispatchPath) {
   if (existsSync(lp)) {
     try {
       const obj = JSON.parse(readFileSync(lp, 'utf8'));
-      lock = { present: true, schema: obj.schema || null, lock_sha256: obj.lock_sha256 || null };
+      if (obj && typeof obj === 'object' && !Array.isArray(obj)) {
+        lock = { present: true, schema: obj.schema || null, lock_sha256: obj.lock_sha256 || null };
+      } else {
+        lock = { present: true, unreadable: true };
+      }
     } catch { lock = { present: true, unreadable: true }; }
   }
   let withdrawn = [];
@@ -1329,11 +1367,15 @@ function buildResults(dispatchPath) {
   if (existsSync(sp)) {
     try {
       const side = JSON.parse(readFileSync(sp, 'utf8'));
-      withdrawn = (side.withdrawals || []).filter((w) => w && typeof w === 'object').map((w) => ({
-        identifier: w.identifier || null,
-        status: w.status || null,
-        reason: w.reason || null,
-      }));
+      if (side && typeof side === 'object' && !Array.isArray(side) && Array.isArray(side.withdrawals)) {
+        withdrawn = side.withdrawals.filter((w) => w && typeof w === 'object' && !Array.isArray(w)).map((w) => ({
+          identifier: w.identifier || null,
+          status: w.status || null,
+          reason: w.reason || null,
+        }));
+      } else {
+        withdrawn = [{ identifier: null, status: 'unreadable', reason: null }];
+      }
     } catch { withdrawn = [{ identifier: null, status: 'unreadable', reason: null }]; }
   }
   const record = {
@@ -1352,7 +1394,7 @@ function buildResults(dispatchPath) {
       year: f.year,
       identifier: f.identifier,
       identifiers: f.identifiers || [],
-      line: sentenceOf(raw, f.finding),
+      line: f.text ?? sentenceOf(raw, f.finding),
     })),
     step5_finding_numbers: connected,
     lock,
@@ -1418,8 +1460,19 @@ function cmdReturn(args) {
   let kept;
   try { kept = JSON.parse(readFileSync(paths.json, 'utf8')); }
   catch (err) { fail(2, `cannot read ${paths.json}: ${err.message}`); }
-  const sheet = readFileSync(paths.md, 'utf8');
-  if (kept.results_sha256 !== rec.results_sha256 || !sheet.includes(rec.results_sha256)) {
+  if (!kept || typeof kept !== 'object' || Array.isArray(kept)) {
+    fail(1, `${paths.json}: results record is not a JSON object. Re-run study-swarm return ${dispatch}.`);
+  }
+  const stale = staleSchema(kept, RESULTS_SCHEMA, 'results', paths.json);
+  if (stale) fail(1, stale);
+  const recomputed = withSha(kept, 'results_sha256').results_sha256;
+  if (typeof kept.results_sha256 !== 'string' || kept.results_sha256 !== recomputed) {
+    fail(1, `${paths.json}: results_sha256 self-integrity mismatch (the results record was hand-edited). Re-run study-swarm return ${dispatch}.`);
+  }
+  let sheet;
+  try { sheet = readFileSync(paths.md, 'utf8'); }
+  catch (err) { fail(2, `cannot read ${paths.md}: ${err.message}`); }
+  if (kept.results_sha256 !== rec.results_sha256 || normText(sheet) !== normText(md)) {
     fail(1, `${jsonName}: results have drifted from ${dispatch}. Re-run study-swarm return ${dispatch}.`);
   }
   process.stdout.write(`ok ${jsonName}: ${rec.results_sha256}\n`);
