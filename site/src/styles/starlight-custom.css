@@ -4,8 +4,11 @@
   --sl-color-accent-high: #93c5fd;
 }
 
-/* Light mode maps prose link colour to --sl-color-accent; at #3b82f6 that is only
-   3.68:1 on white (below WCAG AA 4.5). Use a darker blue in light mode for AA contrast. */
-:root[data-theme='light'] {
+/* Light mode maps prose link colour to --sl-color-accent and active/emphasized
+   accents to --sl-color-accent-high. Use a high-contrast blue ramp in light mode
+   so all accent tokens meet WCAG AA (>= 4.5:1 on #ffffff and #f6f7f9). */
+html[data-theme='light'] {
+  --sl-color-accent-low: #dbeafe;
   --sl-color-accent: #1d4ed8;
+  --sl-color-accent-high: #1e3a8a;
 }
