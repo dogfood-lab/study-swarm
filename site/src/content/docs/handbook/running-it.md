@@ -88,7 +88,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: { node-version: '20' }
+        with: { node-version: '22' }
       - run: npx --yes @dogfood-lab/study-swarm@2.1.0 lint dispatches/
       # The canon-rollback andon: halt while any withdrawn finding is unresolved.
       - run: npx --yes @dogfood-lab/study-swarm@2.1.0 requalify --check dispatches/
