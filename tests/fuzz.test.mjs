@@ -1,21 +1,25 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import fc from 'fast-check';
 
 import {
+  WITHDRAWN_SCHEMA,
   authorOk,
   cleanIdent,
+  firstHeading,
   jcs,
   jcsDigest,
   lintText,
   normIdent,
   normText,
   parseFlags,
+  sectionEnd,
+  sentenceOf,
   sha256DigestOk,
   shQuote,
   sriText,
@@ -180,18 +184,83 @@ describe('property-based fuzz tests (fast-check)', () => {
     );
   });
 
-  it('parseFlags handles arbitrary CLI arg arrays without prototype pollution', () => {
+  it('parseFlags strictly rejects unknown options and never pollutes Object.prototype on arbitrary argv', () => {
+    const opts = {
+      reason: { type: 'string' },
+      from: { type: 'string' },
+      mode: { type: 'string' },
+      note: { type: 'string' },
+      json: { type: 'boolean' },
+    };
     fc.assert(
       fc.property(
         fc.array(fc.string({ maxLength: 30 }), { maxLength: 20 }),
         (argv) => {
-          const out = parseFlags(argv, new Set(['reason', 'from', 'mode', 'note']));
-          assert.equal(Object.getPrototypeOf(out), null);
-          assert.equal(Array.isArray(out._), true);
+          try {
+            const out = parseFlags(argv, opts);
+            assert.equal(Object.getPrototypeOf(out), null);
+            assert.equal(Array.isArray(out._), true);
+          } catch (err) {
+            assert.match(String(err.code || ''), /^ERR_PARSE_ARGS_/);
+          }
           assert.equal(({}).polluted, undefined);
         },
       ),
       { numRuns: 250 },
+    );
+
+    fc.assert(
+      fc.property(
+        fc.stringMatching(/^[a-z][a-z0-9-]{2,14}$/).filter((k) => !['reason', 'from', 'mode', 'note', 'json', 'help'].includes(k)),
+        (unknownFlag) => {
+          assert.throws(() => parseFlags([`--${unknownFlag}`], opts), /Unknown option/);
+        },
+      ),
+      { numRuns: 100 },
+    );
+  });
+
+  it('fence-aware scanner ignores # comments inside backtick and tilde fences of length >= 3', () => {
+    fc.assert(
+      fc.property(
+        fc.constantFrom('`', '~'),
+        fc.integer({ min: 3, max: 6 }),
+        fc.integer({ min: 0, max: 2 }),
+        fc.array(
+          fc.stringMatching(/^[a-zA-Z0-9 _.-]{0,30}$/).map((s) => `# ${s}`),
+          { minLength: 1, maxLength: 5 },
+        ),
+        (fenceChar, openLen, extraClose, commentLines) => {
+          const open = fenceChar.repeat(openLen);
+          const close = fenceChar.repeat(openLen + extraClose);
+          const innerOther = (fenceChar === '`' ? '~' : '`').repeat(openLen);
+          const md = [
+            `${open}sh`,
+            ...commentLines,
+            close,
+            '# Real Title',
+            '',
+            '## Research grounding',
+            '1. **First.** Huang et al. 2023 (arXiv:2310.01798). Impl.',
+            `${open}bash`,
+            ...commentLines,
+            innerOther,
+            close,
+            '2. **Second.** Kim 2025 (arXiv:2506.07962). Impl.',
+          ].join('\n');
+
+          assert.equal(firstHeading(md), 'Real Title');
+          const lines = md.split('\n');
+          const rgIdx = lines.indexOf('## Research grounding');
+          assert.equal(sectionEnd(lines, rgIdx), lines.length);
+
+          const res = lintText('fence-fuzz.dispatch.md', md, false);
+          assert.equal(res.ok, true, JSON.stringify(res.problems));
+          assert.equal(res.findingCount, 2);
+          assert.equal(res.problems.some((p) => p.rule === 'unclosed-fence'), false);
+        },
+      ),
+      { numRuns: 150 },
     );
   });
 
@@ -199,14 +268,14 @@ describe('property-based fuzz tests (fast-check)', () => {
     const base = mkdtempSync(join(tmpdir(), 'ss-fuzz-cli-'));
     try {
       const work = join(base, 'cwd');
-      execFileSync(process.execPath, ['-e', 'require("fs").mkdirSync(process.argv[1], { recursive: true })', work]);
+      mkdirSync(work, { recursive: true });
       let counter = 0;
       fc.assert(
         fc.property(
           fc.string({ minLength: 1, maxLength: 24 }).filter((s) => !s.includes('\0') && !s.startsWith('-')),
           (slug) => {
             const sub = join(work, `r${counter++}`);
-            execFileSync(process.execPath, ['-e', 'require("fs").mkdirSync(process.argv[1], { recursive: true })', sub]);
+            mkdirSync(sub, { recursive: true });
             let code = 0;
             try {
               execFileSync(process.execPath, [BIN, 'new', slug], { cwd: sub, stdio: 'pipe' });
@@ -219,6 +288,125 @@ describe('property-based fuzz tests (fast-check)', () => {
           },
         ),
         { numRuns: 25 },
+      );
+    } finally {
+      rmSync(base, { recursive: true, force: true });
+    }
+  });
+
+  it('sentenceOf never throws and ignores Step 1 items and fenced blocks inside Step 3', () => {
+    fc.assert(
+      fc.property(fc.string(), fc.integer({ min: 1, max: 10 }), (raw, n) => {
+        const s = sentenceOf(raw, n);
+        assert.equal(typeof s, 'string');
+        assert.ok(s.length <= 280);
+      }),
+      { numRuns: 200 },
+    );
+
+    fc.assert(
+      fc.property(
+        fc.stringMatching(/^[A-Za-z0-9 ]{3,30}$/),
+        fc.stringMatching(/^[A-Za-z0-9 ]{3,30}$/),
+        fc.stringMatching(/^[A-Za-z0-9 ]{3,30}$/),
+        (q1, fenced, finding) => {
+          const md = [
+            '## Step 1 — Load-bearing questions',
+            `1. QUESTION_${q1}`,
+            '## Step 3 — Research grounding',
+            '```',
+            `1. FENCED_${fenced}`,
+            '```',
+            `1. **FINDING_${finding}.** Author 2024 (arXiv:2401.00001).`,
+          ].join('\n');
+          const out = sentenceOf(md, 1);
+          assert.ok(out.includes(`FINDING_${finding}`.replace(/\s+/g, ' ')));
+          assert.ok(!out.includes('QUESTION_'));
+          assert.ok(!out.includes('FENCED_'));
+        },
+      ),
+      { numRuns: 100 },
+    );
+  });
+
+  it('return --check and requalify never throw TypeError on arbitrary malformed JSON values', () => {
+    const base = mkdtempSync(join(tmpdir(), 'ss-fuzz-guard-'));
+    try {
+      const dispatch = join(base, 'd.dispatch.md');
+      writeFileSync(
+        dispatch,
+        '# D\n\n## Step 3 — Research grounding\n1. **F.** Huang et al. 2023 (arXiv:2310.01798). Impl.\n',
+      );
+      execFileSync(process.execPath, [BIN, 'return', dispatch], { cwd: base, stdio: 'pipe' });
+      const resultsJson = join(base, 'd.results.json');
+
+      const nonObjectJson = fc.oneof(
+        fc.constant(null),
+        fc.boolean(),
+        fc.integer(),
+        fc.string({ maxLength: 20 }),
+        fc.array(fc.integer(), { maxLength: 4 }),
+      );
+
+      fc.assert(
+        fc.property(nonObjectJson, (val) => {
+          writeFileSync(resultsJson, JSON.stringify(val));
+          let code = 0;
+          let stderr = '';
+          try {
+            execFileSync(process.execPath, [BIN, 'return', '--check', dispatch], {
+              cwd: base,
+              encoding: 'utf8',
+              stdio: 'pipe',
+            });
+          } catch (e) {
+            code = e.status ?? 1;
+            stderr = e.stderr?.toString() ?? '';
+          }
+          assert.equal(code, 1);
+          assert.doesNotMatch(stderr, /TypeError|Cannot read properties/);
+        }),
+        { numRuns: 15 },
+      );
+
+      let idx = 0;
+      fc.assert(
+        fc.property(
+          fc.oneof(nonObjectJson, fc.dictionary(fc.string({ maxLength: 8 }), fc.integer(), { maxKeys: 3 })),
+          fc.oneof(nonObjectJson, fc.dictionary(fc.string({ maxLength: 8 }), fc.integer(), { maxKeys: 3 })),
+          (badWithdrawals, badFindings) => {
+            const c = join(base, `c${idx++}`);
+            mkdirSync(c, { recursive: true });
+            const sc1 = { schema: WITHDRAWN_SCHEMA, dispatch: 'a.dispatch.md', withdrawals: badWithdrawals, audit_trail: [] };
+            const sc2 = {
+              schema: WITHDRAWN_SCHEMA,
+              dispatch: 'b.dispatch.md',
+              withdrawals: [{ identifier: 'arxiv:2310.01798', reason: 'retracted', status: 'withdrawn', findings: badFindings }],
+              audit_trail: [],
+            };
+            writeFileSync(join(c, 'a.withdrawn.json'), JSON.stringify({ ...sc1, withdrawn_sha256: jcsDigest(sc1) }));
+            writeFileSync(join(c, 'b.withdrawn.json'), JSON.stringify({ ...sc2, withdrawn_sha256: jcsDigest(sc2) }));
+
+            let checkCode = 0;
+            let checkStderr = '';
+            try {
+              execFileSync(process.execPath, [BIN, 'requalify', '--check', c], { encoding: 'utf8', stdio: 'pipe' });
+            } catch (e) {
+              checkCode = e.status ?? 1;
+              checkStderr = e.stderr?.toString() ?? '';
+            }
+            assert.equal(checkCode, 1);
+            assert.doesNotMatch(checkStderr, /TypeError|not a function|Cannot read properties/);
+
+            const statusOut = execFileSync(process.execPath, [BIN, 'requalify', '--status', c, '--json'], {
+              encoding: 'utf8',
+              stdio: 'pipe',
+            });
+            const parsed = JSON.parse(statusOut);
+            assert.equal(Array.isArray(parsed.problems), true);
+          },
+        ),
+        { numRuns: 12 },
       );
     } finally {
       rmSync(base, { recursive: true, force: true });

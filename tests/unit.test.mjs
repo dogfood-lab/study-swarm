@@ -1,13 +1,14 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync, existsSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
   LOCK_SCHEMA,
+  RESULTS_SCHEMA,
   WITHDRAWN_SCHEMA,
   authorOk,
   authorTokenOf,
@@ -17,13 +18,17 @@ import {
   jcs,
   jcsDigest,
   lintText,
+  lockDigestBody,
   lockPathFor,
+  newWalkReport,
   normIdent,
   normText,
   orchPathFor,
+  parseFenceOpen,
   parseFlags,
   referencedNumbers,
   resultsPaths,
+  scanFenceLines,
   sectionEnd,
   sentenceOf,
   sha256DigestOk,
@@ -31,6 +36,9 @@ import {
   sriText,
   staleSchema,
   step5Body,
+  verifyLockObject,
+  walkBlockedMessage,
+  walkFiles,
   withdrawnPathFor,
 } from '../bin/study-swarm.mjs';
 
@@ -38,21 +46,18 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, '..');
 const BIN = resolve(ROOT, 'bin/study-swarm.mjs');
 
-function runCli(args, cwd = ROOT) {
-  try {
-    const stdout = execFileSync(process.execPath, [BIN, ...args], {
-      cwd,
-      encoding: 'utf8',
-      stdio: 'pipe',
-    });
-    return { code: 0, stdout, stderr: '' };
-  } catch (e) {
-    return {
-      code: e.status ?? 1,
-      stdout: e.stdout?.toString() ?? '',
-      stderr: e.stderr?.toString() ?? '',
-    };
-  }
+function runCli(args, cwd = ROOT, input = undefined) {
+  const res = spawnSync(process.execPath, [BIN, ...args], {
+    cwd,
+    encoding: 'utf8',
+    stdio: 'pipe',
+    ...(input !== undefined ? { input } : {}),
+  });
+  return {
+    code: res.status ?? 1,
+    stdout: res.stdout ?? '',
+    stderr: res.stderr ?? '',
+  };
 }
 
 describe('text normalization & hashing', () => {
@@ -107,12 +112,24 @@ describe('quoting, flags, and path helpers', () => {
     assert.equal(shQuote('dir\\file"name.md'), '"dir\\\\file\\"name.md"');
   });
 
-  it('prevents prototype pollution in parseFlags', () => {
-    const f = parseFlags(['--__proto__', '--reason', 'retracted', 'file.md'], new Set(['reason']));
+  it('enforces strict option allowlist and prevents prototype pollution in parseFlags', () => {
+    const opts = { reason: { type: 'string' }, json: { type: 'boolean' } };
+    const f = parseFlags(['--reason', 'retracted', '--json', 'file.md'], opts);
     assert.equal(Object.getPrototypeOf(f), null);
     assert.equal(f.reason, 'retracted');
+    assert.equal(f.json, true);
     assert.deepEqual(f._, ['file.md']);
     assert.equal(({}).polluted, undefined);
+
+    assert.throws(() => parseFlags(['--__proto__', '--reason', 'retracted'], opts), /Unknown option/);
+    assert.equal(({}).polluted, undefined);
+    assert.throws(() => parseFlags(['--unknown'], opts), /Unknown option/);
+    assert.throws(() => parseFlags(['--reason'], opts), /argument missing/);
+
+    const helpLong = parseFlags(['--help'], opts);
+    assert.equal(helpLong.help, true);
+    const helpShort = parseFlags(['-h'], opts);
+    assert.equal(helpShort.help, true);
   });
 
   it('derives sibling artifact paths consistently', () => {
@@ -196,6 +213,858 @@ describe('linting & markdown helpers', () => {
       const newRes = runCli(['new', '../../escape'], work);
       assert.equal(newRes.code, 0, newRes.stderr);
       assert.equal(existsSync(join(work, '..-..-escape.dispatch.md')), true);
+    } finally {
+      rmSync(work, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('walkFiles & walkBlockedMessage safety gate', () => {
+  it('formats walkBlockedMessage for empty, unreadable, symlink, and combined reports', () => {
+    assert.equal(walkBlockedMessage(null), null);
+    assert.equal(walkBlockedMessage(newWalkReport()), null);
+
+    const oneUnreadable = newWalkReport();
+    oneUnreadable.unreadable.push({ dir: '/tmp/secret', code: 'EACCES' });
+    assert.match(
+      walkBlockedMessage(oneUnreadable),
+      /refusing a clean result.*1 unlistable directory \(\/tmp\/secret\)/,
+    );
+
+    const twoUnreadable = newWalkReport();
+    twoUnreadable.unreadable.push({ dir: '/tmp/a', code: 'EACCES' }, { dir: '/tmp/b', code: 'EACCES' });
+    twoUnreadable.skippedLinks.push('/tmp/link.dispatch.md');
+    const combined = walkBlockedMessage(twoUnreadable);
+    assert.match(combined, /2 unlistable directories \(\/tmp\/a, \/tmp\/b\)/);
+    assert.match(combined, /1 skipped symlink\(s\) \(\/tmp\/link\.dispatch\.md\)/);
+    assert.match(combined, /; /);
+  });
+
+  it('walks matching files, skips node_modules/.git and symlinks, and blocks unreadable directories', () => {
+    const work = mkdtempSync(join(tmpdir(), 'ss-walk-'));
+    const locked = join(work, 'unreadable');
+    const isNonRootPosix = process.platform !== 'win32' && typeof process.getuid === 'function' && process.getuid() !== 0;
+
+    try {
+      const sub = join(work, 'nested');
+      const nm = join(work, 'node_modules');
+      const git = join(work, '.git');
+      mkdirSync(sub, { recursive: true });
+      mkdirSync(nm, { recursive: true });
+      mkdirSync(git, { recursive: true });
+
+      const cleanBody = '# d\n\n## Research grounding\n1. **F.** Huang et al. 2023 (arXiv:2310.01798). Impl.\n';
+      const keepPath = join(sub, 'keep.dispatch.md');
+      writeFileSync(keepPath, cleanBody);
+      writeFileSync(join(nm, 'ignored.dispatch.md'), cleanBody);
+      writeFileSync(join(git, 'ignored.dispatch.md'), cleanBody);
+      writeFileSync(join(work, 'notes.txt'), 'not a dispatch');
+
+      const report = newWalkReport();
+      const found = walkFiles(work, /\.dispatch\.md$/i, undefined, report);
+      assert.deepEqual(found, [keepPath]);
+      assert.equal(walkBlockedMessage(report), null);
+
+      const linkDir = join(work, 'links');
+      mkdirSync(linkDir, { recursive: true });
+      let symlinkCreated = false;
+      try {
+        symlinkSync(keepPath, join(linkDir, 'via.dispatch.md'));
+        symlinkCreated = true;
+      } catch (err) {
+        if (!err || (err.code !== 'EPERM' && err.code !== 'ENOTSUP')) throw err;
+      }
+      if (symlinkCreated) {
+        const linkReport = newWalkReport();
+        const linkFiles = walkFiles(linkDir, /\.dispatch\.md$/i, undefined, linkReport);
+        assert.deepEqual(linkFiles, []);
+        assert.equal(linkReport.skippedLinks.length, 1);
+        assert.match(walkBlockedMessage(linkReport), /1 skipped symlink\(s\)/);
+      }
+
+      if (isNonRootPosix) {
+        mkdirSync(locked, { recursive: true });
+        writeFileSync(join(locked, 'hidden.dispatch.md'), cleanBody);
+        chmodSync(locked, 0o000);
+
+        const blockedReport = newWalkReport();
+        const files = walkFiles(locked, /\.dispatch\.md$/i, undefined, blockedReport);
+        assert.deepEqual(files, []);
+        assert.equal(blockedReport.unreadable.length, 1);
+        assert.equal(blockedReport.unreadable[0].dir, locked);
+        assert.equal(blockedReport.unreadable[0].code, 'EACCES');
+        assert.match(walkBlockedMessage(blockedReport), /1 unlistable directory/);
+
+        const lintRes = runCli(['lint', work]);
+        assert.equal(lintRes.code, 1);
+        assert.match(lintRes.stderr, /refusing a clean result/);
+        assert.match(lintRes.stderr, /unlistable directory/);
+      }
+    } finally {
+      if (isNonRootPosix && existsSync(locked)) {
+        chmodSync(locked, 0o755);
+      }
+      rmSync(work, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('requalify CLI safety contracts', () => {
+  const DISPATCH = '# Demo\n\n## Research grounding\n1. **A finding.** Zhu et al. 2024 (arXiv:2402.15089). Implication.\n';
+
+  it('emits structured JSON on requalify --check --json for red (exit 1) and clean (exit 0) corpora', () => {
+    const work = mkdtempSync(join(tmpdir(), 'ss-req-json-'));
+    try {
+      const dispatchPath = join(work, 'demo.dispatch.md');
+      writeFileSync(dispatchPath, DISPATCH);
+
+      // Clean empty corpus (no sidecars yet) -> exit 0
+      const emptyCheck = runCli(['requalify', '--check', '--json', work]);
+      assert.equal(emptyCheck.code, 0, emptyCheck.stderr);
+      assert.deepEqual(JSON.parse(emptyCheck.stdout), {
+        ok: true,
+        halts: [],
+        resolved: 0,
+        problems: [],
+      });
+
+      // Withdraw -> red exit 1 with structured halt details
+      const wd = runCli(['withdraw', 'arXiv:2402.15089', '--reason', 'retracted', '--from', work]);
+      assert.equal(wd.code, 0, wd.stderr);
+
+      const redCheck = runCli(['requalify', '--check', '--json', work]);
+      assert.equal(redCheck.code, 1);
+      const redPayload = JSON.parse(redCheck.stdout);
+      assert.equal(redPayload.ok, false);
+      assert.equal(redPayload.resolved, 0);
+      assert.deepEqual(redPayload.problems, []);
+      assert.equal(redPayload.halts.length, 1);
+      assert.equal(redPayload.halts[0].identifier, 'arxiv:2402.15089');
+      assert.equal(redPayload.halts[0].reason, 'retracted');
+      assert.deepEqual(redPayload.halts[0].findings, [1]);
+
+      // Resolve -> clean exit 0 with resolved count incremented
+      const res = runCli([
+        'requalify',
+        '--resolve',
+        dispatchPath,
+        'arXiv:2402.15089',
+        '--mode',
+        'regrounded',
+        '--note',
+        're-verified by independent runner',
+      ]);
+      assert.equal(res.code, 0, res.stderr);
+
+      const cleanCheck = runCli(['requalify', '--check', '--json', work]);
+      assert.equal(cleanCheck.code, 0, cleanCheck.stderr);
+      assert.deepEqual(JSON.parse(cleanCheck.stdout), {
+        ok: true,
+        halts: [],
+        resolved: 1,
+        problems: [],
+      });
+    } finally {
+      rmSync(work, { recursive: true, force: true });
+    }
+  });
+
+  it('refuses requalify --resolve with exit 1 when withdrawn_sha256 has been tampered with', () => {
+    const work = mkdtempSync(join(tmpdir(), 'ss-req-tamper-'));
+    try {
+      const dispatchPath = join(work, 'demo.dispatch.md');
+      const sidecarPath = join(work, 'demo.withdrawn.json');
+      writeFileSync(dispatchPath, DISPATCH);
+
+      const wd = runCli(['withdraw', 'arXiv:2402.15089', '--reason', 'misattributed', '--from', work]);
+      assert.equal(wd.code, 0, wd.stderr);
+
+      const sidecar = JSON.parse(readFileSync(sidecarPath, 'utf8'));
+      sidecar.withdrawn_sha256 = 'sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=';
+      writeFileSync(sidecarPath, JSON.stringify(sidecar, null, 2));
+
+      const res = runCli([
+        'requalify',
+        '--resolve',
+        dispatchPath,
+        'arXiv:2402.15089',
+        '--mode',
+        'regrounded',
+        '--note',
+        'attempting resolve on tampered sidecar',
+      ]);
+      assert.equal(res.code, 1);
+      assert.match(res.stderr, /withdrawn_sha256 self-integrity mismatch/);
+      assert.match(res.stderr, /Refusing to resolve it/);
+    } finally {
+      rmSync(work, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('return & return --check CLI contracts', () => {
+  it('captures valid lock, withdrawal sidecar, Step 5 numbers, and verifies drift detection', () => {
+    const work = mkdtempSync(join(tmpdir(), 'ss-return-ok-'));
+    try {
+      const dispatchPath = join(work, 'demo.dispatch.md');
+      const orchPath = join(work, 'demo.orchestration.json');
+      const resultsJson = join(work, 'demo.results.json');
+      const resultsMd = join(work, 'demo.results.md');
+
+      const body = [
+        '# Valid Dispatch',
+        '',
+        '## Research grounding',
+        '1. **First finding.** Huang et al. 2023 (arXiv:2310.01798). Implication one.',
+        '2. **Second finding.** Zhu et al. 2024 (arXiv:2402.15089). Implication two.',
+        '',
+        '## Step 5 — Architecture',
+        '- Decision A uses finding 1 and finding 2.',
+      ].join('\n');
+      writeFileSync(dispatchPath, body);
+      writeFileSync(
+        orchPath,
+        JSON.stringify({
+          steps: [
+            {
+              question_id: 'Q1',
+              resolved_model: 'claude-opus-4-8',
+              prompt: 'P1',
+              tool_schema: { type: 'object' },
+            },
+          ],
+        }),
+      );
+
+      assert.equal(runCli(['lock', dispatchPath, '--from', orchPath]).code, 0);
+      assert.equal(runCli(['withdraw', 'arXiv:2402.15089', '--reason', 'retracted', '--from', work]).code, 0);
+
+      // Missing results before first `return` -> exit 2
+      const beforeCheck = runCli(['return', '--check', dispatchPath]);
+      assert.equal(beforeCheck.code, 2);
+      assert.match(beforeCheck.stderr, /no results beside/);
+
+      // Generate results -> exit 0
+      const ret = runCli(['return', dispatchPath]);
+      assert.equal(ret.code, 0, ret.stderr);
+      assert.match(ret.stdout, /Kept record:/);
+
+      const rec = JSON.parse(readFileSync(resultsJson, 'utf8'));
+      const md = readFileSync(resultsMd, 'utf8');
+      assert.equal(rec.schema, 'study-swarm.results/v1');
+      assert.equal(rec.lint.ok, true);
+      assert.deepEqual(rec.step5_finding_numbers, [1, 2]);
+      assert.equal(rec.lock.present, true);
+      assert.equal(rec.lock.schema, LOCK_SCHEMA);
+      assert.match(rec.lock.lock_sha256, /^sha256-/);
+      assert.deepEqual(rec.withdrawn, [
+        { identifier: 'arxiv:2402.15089', status: 'withdrawn', reason: 'retracted' },
+      ]);
+      assert.ok(md.includes(`Lock \`${rec.lock.lock_sha256}\`.`));
+      assert.ok(md.includes('Withdrawn:'));
+      assert.ok(md.includes('- arxiv:2402.15089 — withdrawn (retracted)'));
+      assert.ok(md.includes(rec.results_sha256));
+
+      // Clean check -> exit 0
+      const okCheck = runCli(['return', '--check', dispatchPath]);
+      assert.equal(okCheck.code, 0, okCheck.stderr);
+      assert.match(okCheck.stdout, /^ok demo\.results\.json: sha256-/);
+
+      // Tampered markdown sheet -> drift exit 1
+      writeFileSync(resultsMd, '# tampered sheet without hash\n');
+      const mdDrift = runCli(['return', '--check', dispatchPath]);
+      assert.equal(mdDrift.code, 1);
+      assert.match(mdDrift.stderr, /results have drifted/);
+
+      // Restore sheet, then mutate dispatch -> drift exit 1
+      writeFileSync(resultsMd, md);
+      writeFileSync(dispatchPath, body + '\nExtra line.\n');
+      const dispatchDrift = runCli(['return', '--check', dispatchPath]);
+      assert.equal(dispatchDrift.code, 1);
+      assert.match(dispatchDrift.stderr, /results have drifted/);
+
+      // Corrupt results.json -> exit 2
+      writeFileSync(resultsJson, '{bad json');
+      const corruptCheck = runCli(['return', '--check', dispatchPath]);
+      assert.equal(corruptCheck.code, 2);
+      assert.match(corruptCheck.stderr, /cannot read/);
+    } finally {
+      rmSync(work, { recursive: true, force: true });
+    }
+  });
+
+  it('handles corrupt lock/withdrawn sidecars, lint problems, and usage errors in return', () => {
+    const work = mkdtempSync(join(tmpdir(), 'ss-return-bad-'));
+    try {
+      const dispatchPath = join(work, 'broken.dispatch.md');
+      const lockPath = join(work, 'broken.lock.json');
+      const sidecarPath = join(work, 'broken.withdrawn.json');
+      const resultsJson = join(work, 'broken.results.json');
+      const resultsMd = join(work, 'broken.results.md');
+
+      // Missing Research grounding section -> lint problems and zero findings
+      writeFileSync(dispatchPath, '# Broken Dispatch\n\nNo grounding section here.\n');
+      writeFileSync(lockPath, '{not valid json');
+      writeFileSync(sidecarPath, '{not valid json');
+
+      const ret = runCli(['return', dispatchPath]);
+      assert.equal(ret.code, 0, ret.stderr);
+
+      const rec = JSON.parse(readFileSync(resultsJson, 'utf8'));
+      const md = readFileSync(resultsMd, 'utf8');
+      assert.equal(rec.lint.ok, false);
+      assert.ok(rec.lint.problems.length > 0);
+      assert.deepEqual(rec.lock, { present: true, unreadable: true });
+      assert.deepEqual(rec.withdrawn, [{ identifier: null, status: 'unreadable', reason: null }]);
+      assert.ok(md.includes('Lint failed, 0 finding(s).'));
+      assert.ok(md.includes('No lock beside this dispatch.'));
+      assert.ok(md.includes('No numbered findings.'));
+      assert.ok(md.includes('## Lint problems'));
+
+      assert.equal(runCli(['return']).code, 2);
+      assert.equal(runCli(['return', join(work, 'missing.dispatch.md')]).code, 2);
+    } finally {
+      rmSync(work, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('strict CLI flag parsing and --help interception', () => {
+  it('intercepts --help and -h on every subcommand with exit 0 and no filesystem writes', () => {
+    const work = mkdtempSync(join(tmpdir(), 'ss-help-'));
+    try {
+      const subcommands = ['protocol', 'new', 'lint', 'return', 'lock', 'withdraw', 'requalify'];
+      for (const cmd of subcommands) {
+        for (const flag of ['--help', '-h']) {
+          const res = runCli([cmd, flag], work);
+          assert.equal(res.code, 0, `${cmd} ${flag} failed: ${res.stderr}`);
+          assert.match(res.stdout, /USAGE/);
+          assert.deepEqual(readdirSync(work), [], `${cmd} ${flag} mutated cwd`);
+        }
+      }
+      assert.equal(existsSync(join(work, '--help.dispatch.md')), false);
+    } finally {
+      rmSync(work, { recursive: true, force: true });
+    }
+  });
+
+  it('rejects unknown flags, trailing value flags, extra positionals, and conflicting modes with exit 2 and no cwd writes', () => {
+    const work = mkdtempSync(join(tmpdir(), 'ss-strict-cli-'));
+    try {
+      const dispatch = join(work, 'sample.dispatch.md');
+      writeFileSync(
+        dispatch,
+        '# Sample\n\n## Research grounding\n1. **Finding.** Huang et al. 2023 (arXiv:2310.01798). Implication.\n',
+      );
+      const before = readdirSync(work).sort();
+
+      const cases = [
+        ['protocol', '--unknown-flag'],
+        ['protocol', 'extra-arg'],
+        ['new', '--unknown-flag'],
+        ['new', 'one', 'two'],
+        ['lint', '--unknown-flag', dispatch],
+        ['return', '--unknown-flag'],
+        ['return', dispatch, '--unknown-flag'],
+        ['return', dispatch, 'extra.dispatch.md'],
+        ['lock', '--init', '--verify', dispatch],
+        ['lock', '--init', dispatch, '--from', 'orch.json'],
+        ['lock', dispatch, '--from'],
+        ['lock', dispatch, 'extra.md', '--from', 'orch.json'],
+        ['lock', '--unknown-flag', dispatch],
+        ['withdraw', 'arXiv:2310.01798', '--reason', 'other', '--from'],
+        ['withdraw', 'arXiv:2310.01798', '--reason', 'other', '--unknown-flag'],
+        ['withdraw', 'arXiv:2310.01798', 'extra-arg', '--reason', 'other'],
+        ['requalify', '--check', '--unknown-flag'],
+        ['requalify', '--check', '--status'],
+        ['requalify', '--check', '--resolve', work],
+        ['requalify', '--status', '--resolve', work],
+        ['requalify', '--check', work, '--mode', 'removed'],
+        ['requalify', '--status', work, '--note', 'attestation'],
+        ['requalify', '--resolve', dispatch, 'arXiv:2310.01798', '--mode', 'removed', '--json'],
+        ['requalify', '--check', work, 'extra-dir'],
+      ];
+
+      for (const argv of cases) {
+        const res = runCli(argv, work);
+        assert.equal(res.code, 2, `expected exit 2 for [${argv.join(' ')}], got ${res.code} (stdout=${res.stdout}, stderr=${res.stderr})`);
+        assert.ok(res.stderr.trim().length > 0, `expected actionable stderr for [${argv.join(' ')}]`);
+        assert.deepEqual(readdirSync(work).sort(), before, `cwd mutated on rejected command [${argv.join(' ')}]`);
+      }
+    } finally {
+      rmSync(work, { recursive: true, force: true });
+    }
+  });
+
+  it('preserves "-" as the stdin path token in lint', () => {
+    const clean = '# Stdin\n\n## Research grounding\n1. **Finding.** Huang et al. 2023 (arXiv:2310.01798). Implication.\n';
+    const res = runCli(['lint', '--json', '-'], ROOT, clean);
+    assert.equal(res.code, 0, res.stderr);
+    const parsed = JSON.parse(res.stdout);
+    assert.equal(parsed.ok, true);
+    assert.equal(parsed.file, '<stdin>');
+    assert.equal(parsed.findingCount, 1);
+  });
+});
+
+describe('version-decoupled locks and explicit drift reporting', () => {
+  it('excludes study_swarm_version from lock_sha256 and verifies cross-version locks cleanly', () => {
+    const work = mkdtempSync(join(tmpdir(), 'ss-lock-ver-'));
+    try {
+      const dispatch = join(work, 'demo.dispatch.md');
+      const orchPath = join(work, 'demo.orchestration.json');
+      const lockPath = join(work, 'demo.lock.json');
+      writeFileSync(dispatch, '# Demo\n\n## Research grounding\n1. **F.** Huang et al. 2023 (arXiv:2310.01798). Impl.\n');
+      const orch = {
+        steps: [
+          {
+            question_id: 'Q1',
+            resolved_model: 'claude-opus-4-8',
+            prompt: 'PROMPT ONE',
+            tool_schema: { type: 'object' },
+            schema_dialect: 'https://json-schema.org/draft/2020-12/schema',
+            params: { effort: 'high' },
+          },
+        ],
+        verification: { runner: 'roleos verify-citations', receipt_id: 'r-1' },
+      };
+      writeFileSync(orchPath, JSON.stringify(orch));
+
+      const createRes = runCli(['lock', dispatch, '--from', orchPath], work);
+      assert.equal(createRes.code, 0, createRes.stderr);
+
+      const lock = JSON.parse(readFileSync(lockPath, 'utf8'));
+      assert.equal(lock.lock_sha256, jcsDigest(lockDigestBody(lock)));
+
+      // Simulate a lock created under an earlier patch version (2.1.0 -> verified under 2.1.1)
+      const crossVer = { ...lock, study_swarm_version: '2.1.0' };
+      writeFileSync(lockPath, JSON.stringify(crossVer, null, 2) + '\n');
+      const verifyCross = runCli(['lock', '--verify', dispatch, '--from', orchPath], work);
+      assert.equal(verifyCross.code, 0, verifyCross.stderr);
+      const verifySelf = runCli(['lock', '--verify', dispatch], work);
+      assert.equal(verifySelf.code, 0, verifySelf.stderr);
+
+      // Simulate a legacy pre-fix lock where study_swarm_version: "2.1.0" WAS hashed into lock_sha256
+      const { lock_sha256: _omit, ...legacyBody } = { ...lock, study_swarm_version: '2.1.0' };
+      const legacyLock = { ...legacyBody, lock_sha256: jcsDigest(legacyBody) };
+      assert.notEqual(legacyLock.lock_sha256, lock.lock_sha256);
+      writeFileSync(lockPath, JSON.stringify(legacyLock, null, 2) + '\n');
+      const verifyLegacy = runCli(['lock', '--verify', dispatch, '--from', orchPath], work);
+      assert.equal(verifyLegacy.code, 0, verifyLegacy.stderr);
+    } finally {
+      rmSync(work, { recursive: true, force: true });
+    }
+  });
+
+  it('surfaces verification, params, schema_dialect, and unexpected field mismatches explicitly', () => {
+    const work = mkdtempSync(join(tmpdir(), 'ss-lock-drift-'));
+    try {
+      const dispatch = join(work, 'demo.dispatch.md');
+      const orchPath = join(work, 'demo.orchestration.json');
+      const lockPath = join(work, 'demo.lock.json');
+      writeFileSync(dispatch, '# Demo\n\n## Research grounding\n1. **F.** Huang et al. 2023 (arXiv:2310.01798). Impl.\n');
+      const orch = {
+        steps: [
+          {
+            question_id: 'Q1',
+            resolved_model: 'claude-opus-4-8',
+            prompt: 'PROMPT ONE',
+            tool_schema: { type: 'object' },
+            schema_dialect: 'https://json-schema.org/draft/2020-12/schema',
+            params: { effort: 'high' },
+          },
+        ],
+        verification: { runner: 'roleos verify-citations', receipt_id: 'r-1' },
+      };
+      writeFileSync(orchPath, JSON.stringify(orch));
+      assert.equal(runCli(['lock', dispatch, '--from', orchPath], work).code, 0);
+
+      const stored = JSON.parse(readFileSync(lockPath, 'utf8'));
+      stored.verification.receipt_id = 'r-tampered';
+      stored.steps[0].params = { effort: 'low' };
+      stored.steps[0].schema_dialect = 'https://json-schema.org/draft/2019-09/schema';
+      stored.unexpected_extra = 'injected';
+      stored.lock_sha256 = jcsDigest(lockDigestBody(stored));
+      writeFileSync(lockPath, JSON.stringify(stored, null, 2) + '\n');
+
+      const problems = verifyLockObject(dispatch, lockPath, orch);
+      assert.ok(problems.some((p) => p.includes('verification drift')), `expected verification drift in: ${problems}`);
+      assert.ok(problems.some((p) => p.includes('steps[0].params drift')), `expected params drift in: ${problems}`);
+      assert.ok(problems.some((p) => p.includes('steps[0].schema_dialect drift')), `expected schema_dialect drift in: ${problems}`);
+      assert.ok(problems.some((p) => p.includes('unexpected_extra drift: unexpected field in lock')), `expected unexpected_extra drift in: ${problems}`);
+    } finally {
+      rmSync(work, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('fence-aware markdown scanner', () => {
+  it('ignores # comments inside backtick, tilde, and nested fences in Research grounding, firstHeading, and Step 5', () => {
+    const md = [
+      '```bash',
+      '# Leading fenced comment should not be firstHeading',
+      '```',
+      '# Real Dispatch Title',
+      '',
+      '## Step 3 — Research grounding',
+      '1. **First finding.** Huang et al. 2023 (arXiv:2310.01798). Implication.',
+      '',
+      '```bash',
+      '# bash comment inside triple-backtick fence',
+      '## fake heading inside backtick fence',
+      'echo "ok"',
+      '```',
+      '',
+      '2. **Second finding.** Kim 2025 (arXiv:2506.07962). Implication.',
+      '',
+      '~~~bash',
+      '# bash comment inside triple-tilde fence',
+      '```',
+      '~~~',
+      '',
+      '3. **Third finding.** Buçinca et al. 2024 (arXiv:2410.04253). Implication.',
+      '',
+      '````markdown',
+      '```bash',
+      '# nested fence comment',
+      '```',
+      '## Step 5 — Fake Architecture inside fence',
+      '````',
+      '',
+      '4. **Fourth finding.** Cooper et al. 2008 (RFC 5280). Implication.',
+      '',
+      '## Step 5 — Architecture',
+      '```sh',
+      '# comment inside Step 5 should not end Step 5',
+      '```',
+      '- Uses findings 1, 2, 3, and 4.',
+    ].join('\n');
+
+    assert.equal(firstHeading(md), 'Real Dispatch Title');
+    assert.equal(parseFenceOpen('```inline```'), null);
+
+    const lines = md.split('\n');
+    const rgIdx = lines.findIndex((l) => l.includes('Research grounding'));
+    const s5Idx = lines.findIndex((l) => l === '## Step 5 — Architecture');
+    assert.equal(sectionEnd(lines, rgIdx), s5Idx);
+
+    const body = step5Body(lines);
+    assert.ok(body.includes('Uses findings 1, 2, 3, and 4.'));
+
+    const res = lintText('fenced.dispatch.md', md, true);
+    assert.equal(res.ok, true, JSON.stringify(res.problems));
+    assert.equal(res.findingCount, 4);
+    assert.deepEqual(res.findings.map((f) => f.finding), [1, 2, 3, 4]);
+    assert.equal(res.problems.some((p) => p.rule === 'unclosed-fence'), false);
+
+    // Also verify via real CLI for both `lint --json` and `return`
+    const work = mkdtempSync(join(tmpdir(), 'ss-fence-cli-'));
+    try {
+      const dp = join(work, 'fenced.dispatch.md');
+      writeFileSync(dp, md);
+      const lintRes = runCli(['lint', '--json', '--strict', dp], work);
+      assert.equal(lintRes.code, 0, lintRes.stderr || lintRes.stdout);
+      const lintJson = JSON.parse(lintRes.stdout);
+      assert.equal(lintJson.ok, true);
+      assert.equal(lintJson.findingCount, 4);
+
+      const retRes = runCli(['return', dp], work);
+      assert.equal(retRes.code, 0, retRes.stderr);
+      const kept = JSON.parse(readFileSync(join(work, 'fenced.results.json'), 'utf8'));
+      assert.equal(kept.title, 'Real Dispatch Title');
+      assert.equal(kept.findings.length, 4);
+      assert.deepEqual(kept.step5_finding_numbers, [1, 2, 3, 4]);
+    } finally {
+      rmSync(work, { recursive: true, force: true });
+    }
+  });
+
+  it('tracks unclosed fence state accurately in scanFenceLines', () => {
+    assert.equal(scanFenceLines(['```js', 'const x = 1;', '```'], () => {}).unclosed, false);
+    assert.equal(scanFenceLines(['````md', '```', 'still open'], () => {}).unclosed, true);
+    assert.equal(scanFenceLines(['~~~sh', '```', '~~~'], () => {}).unclosed, false);
+    assert.equal(scanFenceLines(['```sh', '~~~'], () => {}).unclosed, true);
+  });
+});
+describe('return --check integrity & Step 3 finding extraction', () => {
+  it('sentenceOf extracts only from Step 3 Research grounding outside fenced code blocks', () => {
+    const md = [
+      '# Demo',
+      '',
+      '## Step 1 — Load-bearing questions',
+      '1. This is Step 1 Question 1 and must NOT be extracted as a finding.',
+      '',
+      '## Step 3 — Research grounding',
+      '```markdown',
+      '1. Fenced example line must be ignored.',
+      '```',
+      '1. **Real Step 3 finding.** Huang et al. 2023 (arXiv:2310.01798). Implication.',
+      '',
+      '## Step 5 — Architecture',
+      '1. Step 5 numbered item must be ignored.',
+    ].join('\n');
+
+    assert.equal(
+      sentenceOf(md, 1),
+      'Real Step 3 finding. Huang et al. 2023 (arXiv:2310.01798). Implication.',
+    );
+    assert.equal(sentenceOf('# No grounding section\n1. Just a question.\n', 1), '');
+  });
+
+  it('populates findings[0].line on examples/study-swarm-self.dispatch.md with Step 3 finding text', () => {
+    const work = mkdtempSync(join(tmpdir(), 'ss-return-self-'));
+    try {
+      const dispatch = join(work, 'study-swarm-self.dispatch.md');
+      copyFileSync(resolve(ROOT, 'examples/study-swarm-self.dispatch.md'), dispatch);
+      const res = runCli(['return', dispatch], work);
+      assert.equal(res.code, 0, res.stderr);
+      const rec = JSON.parse(readFileSync(join(work, 'study-swarm-self.results.json'), 'utf8'));
+      assert.equal(rec.schema, RESULTS_SCHEMA);
+      assert.equal(rec.findings[0].identifier, 'arXiv:2310.01798');
+      assert.match(rec.findings[0].line, /LLMs struggle to self-correct/);
+      assert.doesNotMatch(rec.findings[0].line, /When an LLM makes a substantial design call/);
+      assert.equal(runCli(['return', '--check', dispatch], work).code, 0);
+    } finally {
+      rmSync(work, { recursive: true, force: true });
+    }
+  });
+
+  it('rejects tampered .results.json, rewritten .results.md, stale schema, and non-object JSON', () => {
+    const work = mkdtempSync(join(tmpdir(), 'ss-return-tamper-'));
+    try {
+      const dispatch = join(work, 'demo.dispatch.md');
+      writeFileSync(
+        dispatch,
+        '# Demo\n\n## Step 3 — Research grounding\n1. **A real finding.** Huang et al. 2023 (arXiv:2310.01798). Implication.\n',
+      );
+      assert.equal(runCli(['return', dispatch], work).code, 0);
+      const jsonPath = join(work, 'demo.results.json');
+      const mdPath = join(work, 'demo.results.md');
+      const origJson = readFileSync(jsonPath, 'utf8');
+      const origMd = readFileSync(mdPath, 'utf8');
+
+      // 1) Tampered .results.json body with unchanged results_sha256 -> exit 1
+      const tampered = JSON.parse(origJson);
+      tampered.title = 'Tampered Title';
+      writeFileSync(jsonPath, JSON.stringify(tampered, null, 2) + '\n');
+      const rTamperJson = runCli(['return', '--check', dispatch], work);
+      assert.equal(rTamperJson.code, 1);
+      assert.match(rTamperJson.stderr, /self-integrity mismatch/);
+
+      // Restore JSON, 2) Rewritten .results.md body while keeping results_sha256 -> exit 1
+      writeFileSync(jsonPath, origJson);
+      const tamperedMd = origMd.replace('# Demo', '# Rewritten Sheet');
+      assert.ok(tamperedMd.includes(JSON.parse(origJson).results_sha256));
+      writeFileSync(mdPath, tamperedMd);
+      const rTamperMd = runCli(['return', '--check', dispatch], work);
+      assert.equal(rTamperMd.code, 1);
+      assert.match(rTamperMd.stderr, /drifted/);
+
+      // CRLF line endings in .results.md remain valid (normText invariance)
+      writeFileSync(mdPath, origMd.replace(/\n/g, '\r\n'));
+      assert.equal(runCli(['return', '--check', dispatch], work).code, 0);
+      writeFileSync(mdPath, origMd);
+
+      // 3) Stale schema in .results.json -> exit 1 with regenerate message
+      const stale = JSON.parse(origJson);
+      stale.schema = 'study-swarm.results/v0';
+      writeFileSync(jsonPath, JSON.stringify(stale, null, 2) + '\n');
+      const rStale = runCli(['return', '--check', dispatch], work);
+      assert.equal(rStale.code, 1);
+      assert.match(rStale.stderr, /regenerate it/);
+      assert.doesNotMatch(rStale.stderr, /self-integrity mismatch/);
+
+      // 4) Non-object JSON values (null, array, scalar) -> exit 1, clear error, no TypeError
+      for (const payload of ['null', '[]', '42', '"hello"', 'true']) {
+        writeFileSync(jsonPath, payload);
+        const rBad = runCli(['return', '--check', dispatch], work);
+        assert.equal(rBad.code, 1, `expected exit 1 for ${payload}`);
+        assert.match(rBad.stderr, /not a JSON object/);
+        assert.doesNotMatch(rBad.stderr, /TypeError|Cannot read properties/);
+      }
+    } finally {
+      rmSync(work, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('sidecar schema, self-integrity, and type guards', () => {
+  const DISPATCH = '# Demo\n\n## Step 3 — Research grounding\n1. **Finding.** Zhu et al. 2024 (arXiv:2402.15089). Implication.\n';
+
+  function signSidecar(body) {
+    const { withdrawn_sha256: _omit, ...rest } = body;
+    return { ...rest, withdrawn_sha256: jcsDigest(rest) };
+  }
+
+  it('requalify --check and --status report non-array withdrawals and findings without crashing and continue corpus walk', () => {
+    const work = mkdtempSync(join(tmpdir(), 'ss-sidecar-types-'));
+    try {
+      const corpus = join(work, 'corpus');
+      mkdirSync(corpus, { recursive: true });
+      // Valid dispatch + sidecar to prove corpus walk continues past malformed sidecars
+      writeFileSync(join(corpus, 'z-good.dispatch.md'), DISPATCH);
+      assert.equal(runCli(['withdraw', 'arXiv:2402.15089', '--reason', 'retracted', '--from', corpus], work).code, 0);
+
+      // Malformed sidecar 1: withdrawals: 42
+      writeFileSync(
+        join(corpus, 'a-bad-withdrawals.withdrawn.json'),
+        JSON.stringify(signSidecar({
+          schema: WITHDRAWN_SCHEMA,
+          dispatch: 'a-bad-withdrawals.dispatch.md',
+          withdrawals: 42,
+          audit_trail: [],
+        })),
+      );
+      // Malformed sidecar 2: findings: 42
+      writeFileSync(
+        join(corpus, 'b-bad-findings.withdrawn.json'),
+        JSON.stringify(signSidecar({
+          schema: WITHDRAWN_SCHEMA,
+          dispatch: 'b-bad-findings.dispatch.md',
+          withdrawals: [{ identifier: 'arxiv:2402.15089', reason: 'retracted', status: 'withdrawn', findings: 42 }],
+          audit_trail: [],
+        })),
+      );
+
+      // requalify --check (JSON and text)
+      const checkJson = runCli(['requalify', '--check', corpus, '--json'], work);
+      assert.equal(checkJson.code, 1);
+      assert.doesNotMatch(checkJson.stderr, /TypeError/);
+      const parsedCheck = JSON.parse(checkJson.stdout);
+      assert.equal(parsedCheck.ok, false);
+      assert.ok(parsedCheck.problems.some((p) => /a-bad-withdrawals\.withdrawn\.json.*withdrawals is not an array/.test(p)));
+      assert.ok(parsedCheck.problems.some((p) => /b-bad-findings\.withdrawn\.json.*non-array findings/.test(p)));
+      assert.ok(parsedCheck.halts.some((h) => /z-good\.dispatch\.md/.test(h.dispatch)));
+
+      const checkText = runCli(['requalify', '--check', corpus], work);
+      assert.equal(checkText.code, 1);
+      assert.doesNotMatch(checkText.stderr, /TypeError|not a function/);
+
+      // requalify --status (non-gating exit 0, JSON and text)
+      const statusJson = runCli(['requalify', '--status', corpus, '--json'], work);
+      assert.equal(statusJson.code, 0, statusJson.stderr);
+      const parsedStatus = JSON.parse(statusJson.stdout);
+      assert.ok(parsedStatus.problems.some((p) => /a-bad-withdrawals\.withdrawn\.json.*withdrawals is not an array/.test(p)));
+      assert.ok(parsedStatus.problems.some((p) => /b-bad-findings\.withdrawn\.json.*non-array findings/.test(p)));
+      assert.ok(parsedStatus.dispatches.some((d) => /z-good\.dispatch\.md/.test(d.dispatch)));
+
+      const statusText = runCli(['requalify', '--status', corpus], work);
+      assert.equal(statusText.code, 0);
+      assert.match(statusText.stderr, /withdrawals is not an array/);
+      assert.match(statusText.stderr, /non-array findings/);
+      assert.doesNotMatch(statusText.stderr, /TypeError|not a function/);
+    } finally {
+      rmSync(work, { recursive: true, force: true });
+    }
+  });
+
+  it('withdraw, requalify --resolve, and requalify --status report stale v1 sidecar as regenerate rather than hand-edit', () => {
+    const work = mkdtempSync(join(tmpdir(), 'ss-sidecar-v1-'));
+    try {
+      const corpus = join(work, 'corpus');
+      mkdirSync(corpus, { recursive: true });
+      const dispatch = join(corpus, 'a.dispatch.md');
+      writeFileSync(dispatch, DISPATCH);
+      assert.equal(runCli(['withdraw', 'arXiv:2402.15089', '--reason', 'retracted', '--from', corpus], work).code, 0);
+      const scPath = join(corpus, 'a.withdrawn.json');
+      const v1 = JSON.parse(readFileSync(scPath, 'utf8'));
+      v1.schema = 'dispatch.withdrawn/v1';
+      writeFileSync(scPath, JSON.stringify(v1, null, 2) + '\n');
+
+      const wRes = runCli(['withdraw', 'arXiv:2402.15089', '--reason', 'retracted', '--from', corpus], work);
+      assert.equal(wRes.code, 1);
+      assert.match(wRes.stderr, /regenerate it/);
+      assert.doesNotMatch(wRes.stderr, /hand-edited/);
+
+      const rRes = runCli(['requalify', '--resolve', dispatch, 'arXiv:2402.15089', '--mode', 'regrounded', '--note', 'ok'], work);
+      assert.equal(rRes.code, 1);
+      assert.match(rRes.stderr, /regenerate it/);
+      assert.doesNotMatch(rRes.stderr, /hand-edited/);
+
+      const sJson = runCli(['requalify', '--status', corpus, '--json'], work);
+      assert.equal(sJson.code, 0);
+      const parsed = JSON.parse(sJson.stdout);
+      assert.ok(parsed.problems.some((p) => /regenerate it/.test(p)));
+      assert.ok(!parsed.problems.some((p) => /hand-edited/.test(p)));
+
+      const sText = runCli(['requalify', '--status', corpus], work);
+      assert.equal(sText.code, 0);
+      assert.match(sText.stderr, /regenerate it/);
+      assert.doesNotMatch(sText.stderr, /hand-edited/);
+    } finally {
+      rmSync(work, { recursive: true, force: true });
+    }
+  });
+
+  it('requalify --status flags hand-edited sidecars in problems while exiting 0', () => {
+    const work = mkdtempSync(join(tmpdir(), 'ss-status-tamper-'));
+    try {
+      const corpus = join(work, 'corpus');
+      mkdirSync(corpus, { recursive: true });
+      writeFileSync(join(corpus, 'a.dispatch.md'), DISPATCH);
+      assert.equal(runCli(['withdraw', 'arXiv:2402.15089', '--reason', 'retracted', '--from', corpus], work).code, 0);
+      const scPath = join(corpus, 'a.withdrawn.json');
+      const sc = JSON.parse(readFileSync(scPath, 'utf8'));
+      sc.withdrawals[0].status = 'resolved';
+      writeFileSync(scPath, JSON.stringify(sc, null, 2) + '\n');
+
+      const sJson = runCli(['requalify', '--status', corpus, '--json'], work);
+      assert.equal(sJson.code, 0);
+      const parsed = JSON.parse(sJson.stdout);
+      assert.ok(parsed.problems.some((p) => /withdrawn_sha256 self-integrity mismatch/.test(p)));
+
+      const sText = runCli(['requalify', '--status', corpus], work);
+      assert.equal(sText.code, 0);
+      assert.match(sText.stderr, /withdrawn_sha256 self-integrity mismatch/);
+    } finally {
+      rmSync(work, { recursive: true, force: true });
+    }
+  });
+
+  it('withdraw and requalify --resolve reject non-array withdrawals or audit_trail before mutating', () => {
+    const work = mkdtempSync(join(tmpdir(), 'ss-mutate-guard-'));
+    try {
+      const corpus = join(work, 'corpus');
+      mkdirSync(corpus, { recursive: true });
+      const dispatch = join(corpus, 'a.dispatch.md');
+      writeFileSync(dispatch, DISPATCH);
+      const scPath = join(corpus, 'a.withdrawn.json');
+
+      // Case 1: non-array withdrawals with valid withdrawn_sha256
+      writeFileSync(
+        scPath,
+        JSON.stringify(signSidecar({
+          schema: WITHDRAWN_SCHEMA,
+          dispatch: 'a.dispatch.md',
+          version: 1,
+          withdrawals: 42,
+          audit_trail: [],
+        })),
+      );
+      const w1 = runCli(['withdraw', 'arXiv:2402.15089', '--reason', 'retracted', '--from', corpus], work);
+      assert.equal(w1.code, 1);
+      assert.match(w1.stderr, /withdrawals is not an array/);
+      const r1 = runCli(['requalify', '--resolve', dispatch, 'arXiv:2402.15089', '--mode', 'regrounded', '--note', 'ok'], work);
+      assert.equal(r1.code, 1);
+      assert.match(r1.stderr, /withdrawals is not an array/);
+
+      // Case 2: non-array audit_trail with valid withdrawn_sha256
+      writeFileSync(
+        scPath,
+        JSON.stringify(signSidecar({
+          schema: WITHDRAWN_SCHEMA,
+          dispatch: 'a.dispatch.md',
+          version: 1,
+          withdrawals: [{ identifier: 'arxiv:2402.15089', reason: 'retracted', status: 'withdrawn', findings: [1] }],
+          audit_trail: {},
+        })),
+      );
+      const w2 = runCli(['withdraw', 'arXiv:2402.15089', '--reason', 'fabricated', '--from', corpus], work);
+      assert.equal(w2.code, 1);
+      assert.match(w2.stderr, /audit_trail is not an array/);
+      const r2 = runCli(['requalify', '--resolve', dispatch, 'arXiv:2402.15089', '--mode', 'regrounded', '--note', 'ok'], work);
+      assert.equal(r2.code, 1);
+      assert.match(r2.stderr, /audit_trail is not an array/);
     } finally {
       rmSync(work, { recursive: true, force: true });
     }
