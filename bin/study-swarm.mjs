@@ -1295,6 +1295,7 @@ export {
   jcsDigest,
   lintText,
   lockPathFor,
+  newWalkReport,
   normIdent,
   normText,
   orchPathFor,
@@ -1308,6 +1309,8 @@ export {
   sriText,
   staleSchema,
   step5Body,
+  walkBlockedMessage,
+  walkFiles,
   withdrawnPathFor,
 };
 
