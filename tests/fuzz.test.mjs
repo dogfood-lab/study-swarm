@@ -11,12 +11,14 @@ import {
   WITHDRAWN_SCHEMA,
   authorOk,
   cleanIdent,
+  firstHeading,
   jcs,
   jcsDigest,
   lintText,
   normIdent,
   normText,
   parseFlags,
+  sectionEnd,
   sentenceOf,
   sha256DigestOk,
   shQuote,
@@ -182,18 +184,83 @@ describe('property-based fuzz tests (fast-check)', () => {
     );
   });
 
-  it('parseFlags handles arbitrary CLI arg arrays without prototype pollution', () => {
+  it('parseFlags strictly rejects unknown options and never pollutes Object.prototype on arbitrary argv', () => {
+    const opts = {
+      reason: { type: 'string' },
+      from: { type: 'string' },
+      mode: { type: 'string' },
+      note: { type: 'string' },
+      json: { type: 'boolean' },
+    };
     fc.assert(
       fc.property(
         fc.array(fc.string({ maxLength: 30 }), { maxLength: 20 }),
         (argv) => {
-          const out = parseFlags(argv, new Set(['reason', 'from', 'mode', 'note']));
-          assert.equal(Object.getPrototypeOf(out), null);
-          assert.equal(Array.isArray(out._), true);
+          try {
+            const out = parseFlags(argv, opts);
+            assert.equal(Object.getPrototypeOf(out), null);
+            assert.equal(Array.isArray(out._), true);
+          } catch (err) {
+            assert.match(String(err.code || ''), /^ERR_PARSE_ARGS_/);
+          }
           assert.equal(({}).polluted, undefined);
         },
       ),
       { numRuns: 250 },
+    );
+
+    fc.assert(
+      fc.property(
+        fc.stringMatching(/^[a-z][a-z0-9-]{2,14}$/).filter((k) => !['reason', 'from', 'mode', 'note', 'json', 'help'].includes(k)),
+        (unknownFlag) => {
+          assert.throws(() => parseFlags([`--${unknownFlag}`], opts), /Unknown option/);
+        },
+      ),
+      { numRuns: 100 },
+    );
+  });
+
+  it('fence-aware scanner ignores # comments inside backtick and tilde fences of length >= 3', () => {
+    fc.assert(
+      fc.property(
+        fc.constantFrom('`', '~'),
+        fc.integer({ min: 3, max: 6 }),
+        fc.integer({ min: 0, max: 2 }),
+        fc.array(
+          fc.stringMatching(/^[a-zA-Z0-9 _.-]{0,30}$/).map((s) => `# ${s}`),
+          { minLength: 1, maxLength: 5 },
+        ),
+        (fenceChar, openLen, extraClose, commentLines) => {
+          const open = fenceChar.repeat(openLen);
+          const close = fenceChar.repeat(openLen + extraClose);
+          const innerOther = (fenceChar === '`' ? '~' : '`').repeat(openLen);
+          const md = [
+            `${open}sh`,
+            ...commentLines,
+            close,
+            '# Real Title',
+            '',
+            '## Research grounding',
+            '1. **First.** Huang et al. 2023 (arXiv:2310.01798). Impl.',
+            `${open}bash`,
+            ...commentLines,
+            innerOther,
+            close,
+            '2. **Second.** Kim 2025 (arXiv:2506.07962). Impl.',
+          ].join('\n');
+
+          assert.equal(firstHeading(md), 'Real Title');
+          const lines = md.split('\n');
+          const rgIdx = lines.indexOf('## Research grounding');
+          assert.equal(sectionEnd(lines, rgIdx), lines.length);
+
+          const res = lintText('fence-fuzz.dispatch.md', md, false);
+          assert.equal(res.ok, true, JSON.stringify(res.problems));
+          assert.equal(res.findingCount, 2);
+          assert.equal(res.problems.some((p) => p.rule === 'unclosed-fence'), false);
+        },
+      ),
+      { numRuns: 150 },
     );
   });
 

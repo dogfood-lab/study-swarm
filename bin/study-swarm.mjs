@@ -5,6 +5,7 @@ import { readFileSync, writeFileSync, existsSync, statSync, readdirSync, realpat
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve, join } from 'node:path';
 import { createHash } from 'node:crypto';
+import { parseArgs } from 'node:util';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const PKG = JSON.parse(readFileSync(resolve(__dirname, '../package.json'), 'utf8'));
@@ -89,7 +90,10 @@ function protocolHash() {
   catch { return 'unknown'; }
 }
 
-function cmdProtocol() {
+function cmdProtocol(args = []) {
+  const f = parseSubcommandArgs(args, {}, 'study-swarm protocol');
+  if (f.help) return void process.stdout.write(HELP);
+  if (f._.length > 0) fail(2, `unexpected argument(s) for "protocol": ${f._.join(' ')}\nusage: study-swarm protocol`);
   if (!existsSync(PROTOCOL_PATH)) fail(2, 'PROTOCOL.md not found in package');
   try { process.stdout.write(readFileSync(PROTOCOL_PATH, 'utf8')); }
   catch (err) { fail(2, `cannot read PROTOCOL.md in package: ${err && err.code ? err.code : err.message}`); }
@@ -129,8 +133,12 @@ const template = (slug, stamp) => `<!-- ${stamp} -->
 <!-- Each load-bearing choice references a finding by number. Citations without a connection are noise. -->
 `;
 
-function cmdNew(slug) {
-  if (!slug) fail(2, 'usage: study-swarm new <slug>');
+function cmdNew(args) {
+  const f = parseSubcommandArgs(args, {}, 'study-swarm new <slug>');
+  if (f.help) return void process.stdout.write(HELP);
+  if (f._.length === 0) fail(2, 'usage: study-swarm new <slug>');
+  if (f._.length > 1) fail(2, `unexpected extra argument(s) for "new": ${f._.slice(1).join(' ')}\nusage: study-swarm new <slug>`);
+  const slug = f._[0];
   // Reduce the slug to a single safe filename: strip any trailing .dispatch.md (even if
   // repeated), then collapse anything that isn't a word char, dot, or hyphen to '-'. Path
   // separators ('/' and '\') are NOT permitted — `new` writes ONE file in the current
@@ -207,31 +215,77 @@ function referencedNumbers(body) {
   }
   return nums;
 }
+// Shared CommonMark fence-aware line scanner. Tracks opening fences (` or ~, length >= 3;
+// backtick info strings cannot contain backticks) and closing fences (same char, length >= open,
+// optional trailing whitespace only).
+function parseFenceOpen(line) {
+  const m = /^\s*(`{3,}|~{3,})(.*)$/.exec(line);
+  if (!m) return null;
+  const char = m[1][0];
+  const len = m[1].length;
+  const info = m[2];
+  if (char === '`' && info.includes('`')) return null;
+  return { char, len };
+}
+function isFenceClose(line, open) {
+  const m = /^\s*(`{3,}|~{3,})\s*$/.exec(line);
+  if (!m) return false;
+  return m[1][0] === open.char && m[1].length >= open.len;
+}
+// Walk lines[start..end) invoking visitor(line, index, inFence, isDelimiter).
+// Return `false` from visitor to stop early. Returns { unclosed: boolean }.
+function scanFenceLines(lines, visitor, start = 0, end = lines.length) {
+  let open = null;
+  for (let i = start; i < end; i++) {
+    const line = lines[i];
+    if (open) {
+      if (isFenceClose(line, open)) {
+        open = null;
+        if (visitor(line, i, true, true) === false) return { unclosed: false };
+      } else {
+        if (visitor(line, i, true, false) === false) return { unclosed: true };
+      }
+    } else {
+      const opened = parseFenceOpen(line);
+      if (opened) {
+        open = opened;
+        if (visitor(line, i, true, true) === false) return { unclosed: true };
+      } else {
+        if (visitor(line, i, false, false) === false) return { unclosed: false };
+      }
+    }
+  }
+  return { unclosed: open !== null };
+}
 function headingLevel(line) {
   const m = /^(#{1,6})\s/.exec(line);
   return m ? m[1].length : 0;
 }
-// A section runs until the next heading of the same or higher level. A ### inside ## stays inside.
+// A section runs until the next heading of the same or higher level outside a fenced code block.
+// A ### inside ## stays inside; a # comment inside ``` or ~~~ stays inside.
 function sectionEnd(lines, start) {
   const level = headingLevel(lines[start]) || 6;
-  for (let i = start + 1; i < lines.length; i++) {
-    const lv = headingLevel(lines[i]);
-    if (lv && lv <= level) return i;
-  }
-  return lines.length;
+  let found = lines.length;
+  scanFenceLines(lines, (line, i, inFence) => {
+    if (inFence) return;
+    const lv = headingLevel(line);
+    if (lv && lv <= level) { found = i; return false; }
+  }, start + 1);
+  return found;
 }
 function isStep5Heading(text) {
   const t = String(text || '').trim();
   // The section title, not a later note that mentions the words.
   return /^step\s*5\b/i.test(t) || /^architecture$/i.test(t);
 }
-// The Step-5 / Architecture section body (last real Step 5 heading → next same-or-higher heading), or null.
+// The Step-5 / Architecture section body (last real Step 5 heading outside fences → next same-or-higher heading), or null.
 function step5Body(lines) {
   let s = -1;
-  for (let i = 0; i < lines.length; i++) {
-    const h = lines[i].match(/^#{1,6}\s+(.*?)\s*$/);
+  scanFenceLines(lines, (line, i, inFence) => {
+    if (inFence) return;
+    const h = line.match(/^#{1,6}\s+(.*?)\s*$/);
     if (h && isStep5Heading(h[1])) s = i;
-  }
+  });
   if (s === -1) return null;
   return lines.slice(s + 1, sectionEnd(lines, s)).join('\n');
 }
@@ -239,30 +293,31 @@ function step5Body(lines) {
 // Extract the Step 3 "Research grounding" section and its numbered findings (outside fenced
 // code blocks). Shared by lintText() and sentenceOf() so Step 3 parsing has one source of truth.
 function extractResearchFindings(lines) {
-  // Find the "Research grounding" heading whose TEXT ends with that phrase (last wins), so a
-  // title that merely mentions "research grounding" above the real section can't shadow it.
+  // Find the "Research grounding" heading whose TEXT ends with that phrase (last wins, outside fences),
+  // so a title or fenced snippet that merely mentions "research grounding" can't shadow it.
   let start = -1;
-  for (let i = 0; i < lines.length; i++) {
-    const h = lines[i].match(/^#{1,6}\s+(.*?)\s*$/);
+  scanFenceLines(lines, (line, i, inFence) => {
+    if (inFence) return;
+    const h = line.match(/^#{1,6}\s+(.*?)\s*$/);
     if (h && /research grounding$/i.test(h[1])) start = i;
-  }
-  if (start === -1) return { start: -1, section: [], findings: [], inFence: false };
+  });
+  if (start === -1) return { start: -1, section: [], findings: [], bannedHits: [], inFence: false };
   const end = sectionEnd(lines, start);
   const section = lines.slice(start + 1, end);
 
   // Split into findings (numbered items + continuation lines), ignoring fenced code blocks
-  // so a "1." inside a ``` example isn't mistaken for a finding. Track each finding's line.
+  // so a "1." or "# comment" inside a ``` or ~~~ example isn't mistaken for a finding or heading.
   const findings = []; // { text, line }
+  const bannedHits = []; // { line, text }
   let cur = null;
-  let inFence = false;
-  section.forEach((l, idx) => {
-    if (/^\s*(```|~~~)/.test(l)) { inFence = !inFence; return; }
+  const { unclosed } = scanFenceLines(section, (l, idx, inFence) => {
     if (inFence) return;
     if (/^\s*\d+\.\s/.test(l)) { if (cur) findings.push(cur); cur = { text: l, line: start + 2 + idx }; }
     else if (cur && l.trim()) cur.text += ' ' + l.trim();
+    if (BANNED.test(l)) bannedHits.push({ line: start + 2 + idx, text: l });
   });
   if (cur) findings.push(cur);
-  return { start, section, findings, inFence };
+  return { start, section, findings, bannedHits, inFence: unclosed };
 }
 
 function formatFindingSentence(text) {
@@ -276,7 +331,7 @@ function lintText(label, raw, strict) {
   const problems = []; // { finding, line, rule, message }
   const add = (rule, message, line = null, finding = null) => problems.push({ finding, line, rule, message });
 
-  const { start, section, findings, inFence } = extractResearchFindings(lines);
+  const { start, section, findings, bannedHits, inFence } = extractResearchFindings(lines);
   if (start === -1) {
     add('no-section', 'no "Research grounding" section found — every dispatch needs one (Step 3).');
     return { file: label, ok: false, findingCount: 0, problems, findings: [] };
@@ -315,13 +370,9 @@ function lintText(label, raw, strict) {
 
   // Banned gesture anywhere in the section (outside fences): a finding STATES its result,
   // it never "studies show…" — a co-located citation doesn't redeem it.
-  let fence = false;
-  section.forEach((l, idx) => {
-    if (/^\s*(```|~~~)/.test(l)) { fence = !fence; return; }
-    if (!fence && BANNED.test(l)) {
-      add('banned-gesture', `line ${start + 2 + idx}: name the study (author + year + identifier), don't gesture: "${l.trim().slice(0, 56)}"`, start + 2 + idx);
-    }
-  });
+  for (const hit of bannedHits) {
+    add('banned-gesture', `line ${hit.line}: name the study (author + year + identifier), don't gesture: "${hit.text.trim().slice(0, 56)}"`, hit.line);
+  }
 
   // --strict: flag orphan citations — a finding no Step-5 choice connects to (Step 5 / orphan-citation).
   if (strict) {
@@ -410,10 +461,16 @@ function readTarget(p) {
 const LINT_SCHEMA = 'study-swarm.lint/v1'; // versioned handle for --json consumers (FG-03)
 
 function cmdLint(args) {
-  const json = args.includes('--json');
-  const strict = args.includes('--strict'); // opt-in: also flag Step-5 orphan citations (FG-01)
-  const paths = args.filter((a) => a !== '--json' && a !== '--strict');
-  if (paths.length === 0) fail(2, 'usage: study-swarm lint [--json] [--strict] <file|dir|-> [more...]');
+  const usage = 'study-swarm lint [--json] [--strict] <file|dir|-> [more...]';
+  const f = parseSubcommandArgs(args, {
+    json: { type: 'boolean' },
+    strict: { type: 'boolean' },
+  }, usage);
+  if (f.help) return void process.stdout.write(HELP);
+  const json = Boolean(f.json);
+  const strict = Boolean(f.strict); // opt-in: also flag Step-5 orphan citations (FG-01)
+  const paths = f._;
+  if (paths.length === 0) fail(2, `usage: ${usage}`);
 
   const targets = [];
   for (const p of paths) {
@@ -535,6 +592,14 @@ function lockPathFor(dispatch) {
   return join(dirname(dispatch), `${base}.lock.json`);
 }
 
+// Canonical preimage for lock_sha256: excludes `lock_sha256` itself and `study_swarm_version`
+// (CLI patch/minor version is provenance metadata, not a hash input, so upgrading study-swarm
+// does not cause spurious lock_sha256 drift in CI).
+function lockDigestBody(obj) {
+  const { lock_sha256: _hash, study_swarm_version: _ver, ...body } = obj;
+  return body;
+}
+
 // Build the lock object from the dispatch bytes + the harness-emitted orchestration record.
 function buildLockObject(dispatchPath, orchestration) {
   const dispatchText = readFileSync(dispatchPath, 'utf8');
@@ -607,10 +672,10 @@ function buildLockObject(dispatchPath, orchestration) {
     if (!v || typeof v !== 'object' || Array.isArray(v)) fail(2, 'orchestration verification must be a JSON object');
     lock.verification = v; // L10 — the external-verifier receipt
   }
-  // L1/L9 — rollup over the whole body (this object, before lock_sha256 is added) as ONE flat
-  // canonical object: distinct keys give domain separation, the steps array's explicit length
-  // commits to exactly N steps (no odd-leaf duplication).
-  lock.lock_sha256 = jcsDigest(lock);
+  // L1/L9 — rollup over the canonical lock body (excluding lock_sha256 and study_swarm_version)
+  // as ONE flat canonical object: distinct keys give domain separation, the steps array's explicit
+  // length commits to exactly N steps (no odd-leaf duplication).
+  lock.lock_sha256 = jcsDigest(lockDigestBody(lock));
   return lock;
 }
 
@@ -636,30 +701,79 @@ function verifyLockObject(dispatchPath, lockPath, orchestration) {
   const stale = staleSchema(stored, LOCK_SCHEMA, 'lock', lockPath);
   if (stale) return [stale];
   const problems = [];
+  let isLegacyHash = false;
   // 1) Self-integrity — recompute lock_sha256 over the stored body (detects a hand-edited lock).
+  // Accepts both the current version-decoupled preimage (excluding study_swarm_version) and the
+  // legacy dispatch.lock/v2 preimage (which included study_swarm_version) for backwards compatibility.
   if (!stored || typeof stored !== 'object' || typeof stored.lock_sha256 !== 'string') {
     problems.push('lock has no lock_sha256 string');
   } else {
-    const { lock_sha256, ...body } = stored;
-    const recomputed = jcsDigest(body);
+    const { lock_sha256, ...storedWithoutHash } = stored;
+    const recomputed = jcsDigest(lockDigestBody(stored));
     if (lock_sha256 !== recomputed) {
-      problems.push(`lock_sha256 mismatch (the lock body was edited): stored ${lock_sha256} != recomputed ${recomputed}`);
+      const legacyRecomputed = typeof stored.study_swarm_version === 'string'
+        ? jcsDigest(storedWithoutHash)
+        : null;
+      if (legacyRecomputed !== null && lock_sha256 === legacyRecomputed) {
+        isLegacyHash = true;
+      } else {
+        problems.push(`lock_sha256 mismatch (the lock body was edited): stored ${lock_sha256} != recomputed ${recomputed}`);
+      }
     }
   }
   // 2) Source drift — re-derive the deterministic hashes from the live inputs and strict-compare.
   if (orchestration) {
     const fresh = buildLockObject(dispatchPath, orchestration);
     const cmp = (label, a, b) => { if (a !== b) problems.push(`${label} drift: lock ${b} != re-derived ${a}`); };
-    cmp('lock_sha256', fresh.lock_sha256, stored.lock_sha256); // the authoritative rollup guard
+    const expectedHash = isLegacyHash
+      ? jcsDigest({ ...lockDigestBody(fresh), study_swarm_version: stored.study_swarm_version })
+      : fresh.lock_sha256;
+    cmp('lock_sha256', expectedHash, stored.lock_sha256); // the authoritative rollup guard
     cmp('protocol_sha256', fresh.protocol_sha256, stored.protocol_sha256);
     cmp('dispatch_sha256', fresh.dispatch_sha256, stored.dispatch_sha256);
     const a = fresh.steps || [], b = Array.isArray(stored.steps) ? stored.steps : [];
     if (a.length !== b.length) problems.push(`step count drift: re-derived ${a.length} != lock ${b.length}`);
     for (let i = 0; i < Math.min(a.length, b.length); i++) {
+      const stepA = a[i] || {};
+      const stepB = b[i] && typeof b[i] === 'object' ? b[i] : {};
       for (const k of ['question_id', 'resolved_model', 'prompt_sha256', 'tool_schema_sha256']) {
-        cmp(`steps[${i}].${k}`, a[i][k], b[i][k]);
+        cmp(`steps[${i}].${k}`, stepA[k], stepB[k]);
       }
-      if (a[i].output_sha256 || b[i].output_sha256) cmp(`steps[${i}].output_sha256`, a[i].output_sha256, b[i].output_sha256);
+      if (stepA.output_sha256 !== undefined || stepB.output_sha256 !== undefined) {
+        cmp(`steps[${i}].output_sha256`, stepA.output_sha256, stepB.output_sha256);
+      }
+      if (stepA.schema_dialect !== undefined || stepB.schema_dialect !== undefined) {
+        cmp(`steps[${i}].schema_dialect`, stepA.schema_dialect, stepB.schema_dialect);
+      }
+      if (stepA.params !== undefined || stepB.params !== undefined) {
+        const pa = stepA.params === undefined ? undefined : jcs(stepA.params);
+        const pb = stepB.params === undefined ? undefined : jcs(stepB.params);
+        cmp(`steps[${i}].params`, pa, pb);
+      }
+      const allowedStepKeys = new Set(Object.keys(stepA));
+      for (const extraKey of Object.keys(stepB).sort()) {
+        if (!allowedStepKeys.has(extraKey) && !['output_sha256', 'schema_dialect', 'params'].includes(extraKey)) {
+          problems.push(`steps[${i}].${extraKey} drift: unexpected field in lock`);
+        }
+      }
+    }
+    if (fresh.verification !== undefined || stored.verification !== undefined) {
+      const va = fresh.verification === undefined ? undefined : jcs(fresh.verification);
+      const vb = stored.verification === undefined ? undefined : jcs(stored.verification);
+      cmp('verification', va, vb);
+    }
+    const freshBody = lockDigestBody(fresh);
+    const storedBody = lockDigestBody(stored);
+    const knownTopKeys = new Set(['schema', 'protocol_sha256', 'dispatch_sha256', 'steps', 'verification']);
+    for (const k of new Set([...Object.keys(freshBody), ...Object.keys(storedBody)])) {
+      if (knownTopKeys.has(k)) continue;
+      if (!(k in freshBody)) {
+        problems.push(`${k} drift: unexpected field in lock`);
+      } else if (!(k in storedBody)) {
+        problems.push(`${k} drift: missing field in lock`);
+      } else if (jcs(freshBody[k]) !== jcs(storedBody[k])) {
+        problems.push(`${k} drift: lock ${jcs(storedBody[k])} != re-derived ${jcs(freshBody[k])}`);
+      }
     }
   }
   return problems;
@@ -695,8 +809,20 @@ function orchPathFor(dispatch) {
 }
 
 function cmdLock(args) {
-  if (args.includes('--init')) { // FG-05 — scaffold the orchestration record for a dispatch
-    const dispatch = args.filter((a) => a !== '--init')[0];
+  const usage = 'study-swarm lock --init <dispatch>  |  study-swarm lock <dispatch> --from <orchestration.json>  |  study-swarm lock --verify <dispatch> [--from <orchestration.json>]';
+  const f = parseSubcommandArgs(args, {
+    init: { type: 'boolean' },
+    verify: { type: 'boolean' },
+    from: { type: 'string' },
+  }, usage);
+  if (f.help) return void process.stdout.write(HELP);
+  if (f.init && f.verify) fail(2, `cannot combine --init and --verify\nusage: ${usage}`);
+  if (f.init && f.from !== undefined) fail(2, `cannot combine --init and --from\nusage: ${usage}`);
+  if (f.from !== undefined && !String(f.from).trim()) fail(2, 'usage: --from <orchestration.json>');
+  if (f._.length > 1) fail(2, `unexpected extra argument(s) for "lock": ${f._.slice(1).join(' ')}\nusage: ${usage}`);
+
+  const dispatch = f._[0];
+  if (f.init) { // FG-05 — scaffold the orchestration record for a dispatch
     if (!dispatch) fail(2, 'usage: study-swarm lock --init <dispatch>');
     if (!existsSync(dispatch)) fail(2, `dispatch not found: ${dispatch}`);
     const out = orchPathFor(dispatch);
@@ -705,16 +831,8 @@ function cmdLock(args) {
     process.stdout.write(`Created ${out}\nFill in each step (one per Step-2 research agent), then:  study-swarm lock ${dispatch} --from ${out}\n`);
     return;
   }
-  const verify = args.includes('--verify');
-  const rest = args.filter((a) => a !== '--verify');
-  let orchPath = null;
-  const fromIdx = rest.indexOf('--from');
-  if (fromIdx !== -1) {
-    orchPath = rest[fromIdx + 1];
-    if (!orchPath) fail(2, 'usage: --from <orchestration.json>');
-    rest.splice(fromIdx, 2);
-  }
-  const dispatch = rest[0];
+  const verify = Boolean(f.verify);
+  const orchPath = f.from !== undefined ? f.from : null;
   if (!dispatch) {
     fail(2, 'usage: study-swarm lock <dispatch> --from <orchestration.json>  |  study-swarm lock --verify <dispatch> [--from <orchestration.json>]');
   }
@@ -880,26 +998,48 @@ function writeSidecar(dispatchPath, body) {
   return finalized;
 }
 
-function parseFlags(args, withValue) {
-  const out = Object.assign(Object.create(null), { _: [] });
-  for (let i = 0; i < args.length; i++) {
-    const a = args[i];
-    if (a.startsWith('--')) {
-      const k = a.slice(2);
-      if (withValue.has(k)) { out[k] = args[++i]; }
-      else out[k] = true;
-    } else out._.push(a);
+// Strict CLI flag parser wrapping Node 18 built-in util.parseArgs.
+// Always allows --help / -h, rejects unknown options and missing option values, and returns a
+// null-prototype object `{ ...values, _: positionals }` to prevent prototype pollution.
+function parseFlags(args, options = {}) {
+  const { values, positionals } = parseArgs({
+    args,
+    options: {
+      help: { type: 'boolean', short: 'h' },
+      ...options,
+    },
+    strict: true,
+    allowPositionals: true,
+  });
+  return Object.assign(Object.create(null), values, { _: positionals });
+}
+
+function parseSubcommandArgs(args, options, usage) {
+  try {
+    return parseFlags(args, options);
+  } catch (err) {
+    fail(2, `${err && err.message ? err.message : String(err)}\nusage: ${usage}`);
   }
-  return out;
 }
 
 function cmdWithdraw(args) {
-  const f = parseFlags(args, new Set(['reason', 'detail', 'from', 'receipt']));
+  const usage = 'study-swarm withdraw <identifier> --reason <reason> [--detail <text>] [--from <corpus-dir>] [--receipt <path>] [--json]';
+  const f = parseSubcommandArgs(args, {
+    reason: { type: 'string' },
+    detail: { type: 'string' },
+    from: { type: 'string' },
+    receipt: { type: 'string' },
+    json: { type: 'boolean' },
+  }, usage);
+  if (f.help) return void process.stdout.write(HELP);
+  if (f._.length > 1) fail(2, `unexpected extra argument(s) for "withdraw": ${f._.slice(1).join(' ')}\nusage: ${usage}`);
   const identifier = f._[0];
-  if (!identifier) fail(2, 'usage: study-swarm withdraw <identifier> --reason <reason> [--detail <text>] [--from <corpus-dir>] [--receipt <path>] [--json]');
+  if (!identifier) fail(2, `usage: ${usage}`);
   if (!f.reason) fail(2, `withdraw requires --reason <${WITHDRAW_REASONS.join('|')}> — a withdrawal with no machine-readable cause is not allowed`);
   if (!WITHDRAW_REASONS.includes(String(f.reason))) fail(2, `invalid --reason "${f.reason}" — use one of: ${WITHDRAW_REASONS.join(', ')}`);
-  const corpus = f.from || '.';
+  if (f.from !== undefined && !String(f.from).trim()) fail(2, 'usage: --from <corpus-dir>');
+  if (f.receipt !== undefined && !String(f.receipt).trim()) fail(2, 'usage: --receipt <path>');
+  const corpus = f.from !== undefined ? f.from : '.';
   if (!existsSync(corpus)) fail(2, `corpus not found: ${corpus}`);
   const want = normIdent(identifier);
   const detail = f.detail ? String(f.detail) : '';
@@ -976,10 +1116,22 @@ function cmdWithdraw(args) {
 }
 
 function cmdRequalify(args) {
-  if (args.includes('--check')) return requalifyCheck(args.filter((a) => a !== '--check'));
-  if (args.includes('--resolve')) return requalifyResolve(args.filter((a) => a !== '--resolve'));
-  if (args.includes('--status')) return requalifyStatus(args.filter((a) => a !== '--status'));
-  fail(2, 'usage: study-swarm requalify --check <corpus-dir>  |  study-swarm requalify --status <corpus-dir> [--json]  |  study-swarm requalify --resolve <dispatch> <identifier> --mode removed|regrounded [--note <text>]');
+  const usage = 'study-swarm requalify --check <corpus-dir> [--json]  |  study-swarm requalify --status <corpus-dir> [--json]  |  study-swarm requalify --resolve <dispatch> <identifier> --mode removed|regrounded [--note <text>]';
+  const f = parseSubcommandArgs(args, {
+    check: { type: 'boolean' },
+    status: { type: 'boolean' },
+    resolve: { type: 'boolean' },
+    json: { type: 'boolean' },
+    mode: { type: 'string' },
+    note: { type: 'string' },
+  }, usage);
+  if (f.help) return void process.stdout.write(HELP);
+  const modes = [f.check && '--check', f.resolve && '--resolve', f.status && '--status'].filter(Boolean);
+  if (modes.length === 0) fail(2, `usage: ${usage}`);
+  if (modes.length > 1) fail(2, `cannot combine ${modes.join(' and ')} — choose one requalify mode\nusage: ${usage}`);
+  if (f.check) return requalifyCheck(f);
+  if (f.resolve) return requalifyResolve(f);
+  return requalifyStatus(f);
 }
 
 const STATUS_SCHEMA = 'study-swarm.status/v1';
@@ -988,10 +1140,12 @@ const STATUS_SCHEMA = 'study-swarm.status/v1';
 // the .withdrawn.json sidecars and aggregates: withdrawn vs resolved counts, a breakdown by reason
 // and by resolution mode, and a per-dispatch line. Informational — it never fails closed (exit 0),
 // so it composes in a report without gating a build the way --check does.
-function requalifyStatus(args) {
-  const f = parseFlags(args, new Set());
+function requalifyStatus(f) {
+  const usage = 'study-swarm requalify --status <corpus-dir> [--json]';
+  if (f.mode !== undefined || f.note !== undefined) fail(2, `--mode and --note are only valid with requalify --resolve\nusage: ${usage}`);
+  if (f._.length > 1) fail(2, `unexpected extra argument(s) for "requalify --status": ${f._.slice(1).join(' ')}\nusage: ${usage}`);
   const corpus = f._[0];
-  if (!corpus) fail(2, 'usage: study-swarm requalify --status <corpus-dir> [--json]');
+  if (!corpus) fail(2, `usage: ${usage}`);
   if (!existsSync(corpus)) fail(2, `corpus not found: ${corpus}`);
   const walk = newWalkReport();
   const sidecars = statSync(corpus).isDirectory() ? walkByExt(corpus, /\.withdrawn\.json$/i, walk) : [corpus];
@@ -1049,10 +1203,12 @@ function requalifyStatus(args) {
   process.exit(0);
 }
 
-function requalifyCheck(args) {
-  const f = parseFlags(args, new Set());
+function requalifyCheck(f) {
+  const usage = 'study-swarm requalify --check <corpus-dir> [--json]';
+  if (f.mode !== undefined || f.note !== undefined) fail(2, `--mode and --note are only valid with requalify --resolve\nusage: ${usage}`);
+  if (f._.length > 1) fail(2, `unexpected extra argument(s) for "requalify --check": ${f._.slice(1).join(' ')}\nusage: ${usage}`);
   const corpus = f._[0];
-  if (!corpus) fail(2, 'usage: study-swarm requalify --check <corpus-dir> [--json]');
+  if (!corpus) fail(2, `usage: ${usage}`);
   if (!existsSync(corpus)) fail(2, `corpus not found: ${corpus}`);
   const walk = newWalkReport();
   const sidecars = statSync(corpus).isDirectory() ? walkByExt(corpus, /\.withdrawn\.json$/i, walk) : [corpus];
@@ -1108,11 +1264,13 @@ function requalifyCheck(args) {
   process.exit(1);
 }
 
-function requalifyResolve(args) {
-  const f = parseFlags(args, new Set(['mode', 'note']));
+function requalifyResolve(f) {
+  const usage = 'study-swarm requalify --resolve <dispatch> <identifier> --mode removed|regrounded [--note <text>]';
+  if (f.json) fail(2, `--json is not supported with requalify --resolve\nusage: ${usage}`);
+  if (f._.length > 2) fail(2, `unexpected extra argument(s) for "requalify --resolve": ${f._.slice(2).join(' ')}\nusage: ${usage}`);
   const dispatch = f._[0];
   const identifier = f._[1];
-  if (!dispatch || !identifier) fail(2, 'usage: study-swarm requalify --resolve <dispatch> <identifier> --mode removed|regrounded [--note <text>]');
+  if (!dispatch || !identifier) fail(2, `usage: ${usage}`);
   if (!existsSync(dispatch)) fail(2, `dispatch not found: ${dispatch}`);
   const scPath = withdrawnPathFor(dispatch);
   if (!existsSync(scPath)) fail(2, `no tombstone sidecar at ${scPath} — nothing to resolve`);
@@ -1163,8 +1321,16 @@ function resultsPaths(dispatch) {
 }
 
 function firstHeading(raw) {
-  const m = raw.match(/^#{1,6}\s+(.*?)\s*$/m);
-  return m ? m[1].replace(/\*\*/g, '').trim() : '';
+  let heading = '';
+  scanFenceLines(String(raw).split(/\r?\n/), (line, _i, inFence) => {
+    if (inFence) return;
+    const m = /^#{1,6}\s+(.*?)\s*$/.exec(line);
+    if (m) {
+      heading = m[1].replace(/\*\*/g, '').trim();
+      return false;
+    }
+  });
+  return heading;
 }
 
 function sentenceOf(raw, n) {
@@ -1270,9 +1436,15 @@ function renderResultsMd(rec, jsonName) {
 }
 
 function cmdReturn(args) {
-  const check = args.includes('--check');
-  const dispatch = args.filter((a) => a !== '--check')[0];
-  if (!dispatch) fail(2, 'usage: study-swarm return <dispatch> [--check]');
+  const usage = 'study-swarm return <dispatch> [--check]';
+  const f = parseSubcommandArgs(args, {
+    check: { type: 'boolean' },
+  }, usage);
+  if (f.help) return void process.stdout.write(HELP);
+  if (f._.length > 1) fail(2, `unexpected extra argument(s) for "return": ${f._.slice(1).join(' ')}\nusage: ${usage}`);
+  const check = Boolean(f.check);
+  const dispatch = f._[0];
+  if (!dispatch) fail(2, `usage: ${usage}`);
   if (!existsSync(dispatch)) fail(2, `dispatch not found: ${dispatch}`);
   const rec = buildResults(dispatch);
   const paths = resultsPaths(dispatch);
@@ -1310,8 +1482,8 @@ function cmdReturn(args) {
 function main(argv) {
   const [cmd, ...rest] = argv;
   switch (cmd) {
-    case 'protocol': return cmdProtocol();
-    case 'new': return cmdNew(rest[0]);
+    case 'protocol': return cmdProtocol(rest);
+    case 'new': return cmdNew(rest);
     case 'lint': return cmdLint(rest);
     case 'return': return cmdReturn(rest);
     case 'lock': return cmdLock(rest);
@@ -1353,14 +1525,17 @@ export {
   jcs,
   jcsDigest,
   lintText,
+  lockDigestBody,
   lockPathFor,
   newWalkReport,
   normIdent,
   normText,
   orchPathFor,
+  parseFenceOpen,
   parseFlags,
   referencedNumbers,
   resultsPaths,
+  scanFenceLines,
   sectionEnd,
   sentenceOf,
   sha256DigestOk,
@@ -1368,6 +1543,7 @@ export {
   sriText,
   staleSchema,
   step5Body,
+  verifyLockObject,
   walkBlockedMessage,
   walkFiles,
   withdrawnPathFor,
