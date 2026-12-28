@@ -27,7 +27,7 @@
     "study-swarm": "bin/study-swarm.mjs"
   },
   "engines": {
-    "node": ">=18"
+    "node": ">=22.0.0"
   },
   "scripts": {
     "test": "node scripts/smoke.mjs && node --test tests/unit.test.mjs tests/fuzz.test.mjs",

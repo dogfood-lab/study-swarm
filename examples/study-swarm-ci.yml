@@ -23,7 +23,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
       # Lint every dispatch under dispatches/ (a file, a dir, or '-' for stdin all work).
       # Exit 1 on any sourcing violation fails the check. Add --json for machine-readable output.
       - run: npx --yes @dogfood-lab/study-swarm@2.1.0 lint dispatches/
