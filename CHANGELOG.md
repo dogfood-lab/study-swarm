@@ -2,6 +2,20 @@
 
 All notable changes to this project are documented here. The format is based on [Keep a Changelog](https://keepachangelog.com/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.2.0] - 2026-12-28
+
+### Added & Changed
+
+- **Version-decoupled lock verification & CLI hardening (`#28`, `#30`):**
+  - Decoupled `dispatch.lock/v2` lock digests from CLI patch/minor bumps while preserving full `2.1.x` legacy lock verification (`#30`).
+  - Replaced manual flag parsing with strict `node:util` `parseArgs`, wired CommonMark `scanFenceLines` through `extractResearchFindings` and `sentenceOf`, and hardened `return --check`, Step-3 finding extraction, and sidecar schema/integrity guards (`#28`, `#30`).
+- **Performance & test coverage (`#24`, `#32`, `#33`):**
+  - Parallelized the CLI smoke test suite with a bounded worker pool (~`6.6x` faster local wall time, `#24`).
+  - Added 44 CLI safety/contract unit and fuzz tests with native `mkdirSync` (`#32`), expanded Linux CI across Node `18` and `22`, and added a Windows Node `22` verification job (`#33`).
+- **Site, CI & supply-chain hardening (`#25`, `#27`, `#31`, `#34`):**
+  - Upgraded the Starlight handbook site to Astro `7.4` / Starlight `0.43` / `@mcptoolshop/site-theme@2.4.0` with WCAG AA light-mode blue accents (`#25`, `#34`) and added PR-gated `site` audit/build verification (`#34`).
+  - Hardened `release.yml` OIDC sandbox `npm@11.5.1` installation with `--ignore-scripts` and retries (`#27`), added `.nvmrc` (`22`), aligned `site` `engines.node` (`>=22.23.4`) and CI/handbook docs to Node `22` while preserving root `engines.node: ">=18"` (`#31`).
+
 ## [2.1.1] - 2026-12-08
 
 ### Security & Hardening
