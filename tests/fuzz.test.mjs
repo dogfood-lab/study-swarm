@@ -1,13 +1,14 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import fc from 'fast-check';
 
 import {
+  WITHDRAWN_SCHEMA,
   authorOk,
   cleanIdent,
   jcs,
@@ -16,6 +17,7 @@ import {
   normIdent,
   normText,
   parseFlags,
+  sentenceOf,
   sha256DigestOk,
   shQuote,
   sriText,
@@ -219,6 +221,125 @@ describe('property-based fuzz tests (fast-check)', () => {
           },
         ),
         { numRuns: 25 },
+      );
+    } finally {
+      rmSync(base, { recursive: true, force: true });
+    }
+  });
+
+  it('sentenceOf never throws and ignores Step 1 items and fenced blocks inside Step 3', () => {
+    fc.assert(
+      fc.property(fc.string(), fc.integer({ min: 1, max: 10 }), (raw, n) => {
+        const s = sentenceOf(raw, n);
+        assert.equal(typeof s, 'string');
+        assert.ok(s.length <= 280);
+      }),
+      { numRuns: 200 },
+    );
+
+    fc.assert(
+      fc.property(
+        fc.stringMatching(/^[A-Za-z0-9 ]{3,30}$/),
+        fc.stringMatching(/^[A-Za-z0-9 ]{3,30}$/),
+        fc.stringMatching(/^[A-Za-z0-9 ]{3,30}$/),
+        (q1, fenced, finding) => {
+          const md = [
+            '## Step 1 — Load-bearing questions',
+            `1. QUESTION_${q1}`,
+            '## Step 3 — Research grounding',
+            '```',
+            `1. FENCED_${fenced}`,
+            '```',
+            `1. **FINDING_${finding}.** Author 2024 (arXiv:2401.00001).`,
+          ].join('\n');
+          const out = sentenceOf(md, 1);
+          assert.ok(out.includes(`FINDING_${finding}`.replace(/\s+/g, ' ')));
+          assert.ok(!out.includes('QUESTION_'));
+          assert.ok(!out.includes('FENCED_'));
+        },
+      ),
+      { numRuns: 100 },
+    );
+  });
+
+  it('return --check and requalify never throw TypeError on arbitrary malformed JSON values', () => {
+    const base = mkdtempSync(join(tmpdir(), 'ss-fuzz-guard-'));
+    try {
+      const dispatch = join(base, 'd.dispatch.md');
+      writeFileSync(
+        dispatch,
+        '# D\n\n## Step 3 — Research grounding\n1. **F.** Huang et al. 2023 (arXiv:2310.01798). Impl.\n',
+      );
+      execFileSync(process.execPath, [BIN, 'return', dispatch], { cwd: base, stdio: 'pipe' });
+      const resultsJson = join(base, 'd.results.json');
+
+      const nonObjectJson = fc.oneof(
+        fc.constant(null),
+        fc.boolean(),
+        fc.integer(),
+        fc.string({ maxLength: 20 }),
+        fc.array(fc.integer(), { maxLength: 4 }),
+      );
+
+      fc.assert(
+        fc.property(nonObjectJson, (val) => {
+          writeFileSync(resultsJson, JSON.stringify(val));
+          let code = 0;
+          let stderr = '';
+          try {
+            execFileSync(process.execPath, [BIN, 'return', '--check', dispatch], {
+              cwd: base,
+              encoding: 'utf8',
+              stdio: 'pipe',
+            });
+          } catch (e) {
+            code = e.status ?? 1;
+            stderr = e.stderr?.toString() ?? '';
+          }
+          assert.equal(code, 1);
+          assert.doesNotMatch(stderr, /TypeError|Cannot read properties/);
+        }),
+        { numRuns: 15 },
+      );
+
+      let idx = 0;
+      fc.assert(
+        fc.property(
+          fc.oneof(nonObjectJson, fc.dictionary(fc.string({ maxLength: 8 }), fc.integer(), { maxKeys: 3 })),
+          fc.oneof(nonObjectJson, fc.dictionary(fc.string({ maxLength: 8 }), fc.integer(), { maxKeys: 3 })),
+          (badWithdrawals, badFindings) => {
+            const c = join(base, `c${idx++}`);
+            mkdirSync(c, { recursive: true });
+            const sc1 = { schema: WITHDRAWN_SCHEMA, dispatch: 'a.dispatch.md', withdrawals: badWithdrawals, audit_trail: [] };
+            const sc2 = {
+              schema: WITHDRAWN_SCHEMA,
+              dispatch: 'b.dispatch.md',
+              withdrawals: [{ identifier: 'arxiv:2310.01798', reason: 'retracted', status: 'withdrawn', findings: badFindings }],
+              audit_trail: [],
+            };
+            writeFileSync(join(c, 'a.withdrawn.json'), JSON.stringify({ ...sc1, withdrawn_sha256: jcsDigest(sc1) }));
+            writeFileSync(join(c, 'b.withdrawn.json'), JSON.stringify({ ...sc2, withdrawn_sha256: jcsDigest(sc2) }));
+
+            let checkCode = 0;
+            let checkStderr = '';
+            try {
+              execFileSync(process.execPath, [BIN, 'requalify', '--check', c], { encoding: 'utf8', stdio: 'pipe' });
+            } catch (e) {
+              checkCode = e.status ?? 1;
+              checkStderr = e.stderr?.toString() ?? '';
+            }
+            assert.equal(checkCode, 1);
+            assert.doesNotMatch(checkStderr, /TypeError|not a function|Cannot read properties/);
+
+            const statusOut = execFileSync(process.execPath, [BIN, 'requalify', '--status', c, '--json'], {
+              encoding: 'utf8',
+              stdio: 'pipe',
+            });
+            const parsed = JSON.parse(statusOut);
+            assert.equal(Array.isArray(parsed.problems), true);
+          },
+        ),
+        { numRuns: 12 },
       );
     } finally {
       rmSync(base, { recursive: true, force: true });
