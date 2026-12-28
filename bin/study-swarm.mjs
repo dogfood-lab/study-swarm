@@ -1527,6 +1527,7 @@ export {
   lintText,
   lockDigestBody,
   lockPathFor,
+  newWalkReport,
   normIdent,
   normText,
   orchPathFor,
@@ -1543,6 +1544,8 @@ export {
   staleSchema,
   step5Body,
   verifyLockObject,
+  walkBlockedMessage,
+  walkFiles,
   withdrawnPathFor,
 };
 

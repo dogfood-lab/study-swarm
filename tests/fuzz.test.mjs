@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -268,14 +268,14 @@ describe('property-based fuzz tests (fast-check)', () => {
     const base = mkdtempSync(join(tmpdir(), 'ss-fuzz-cli-'));
     try {
       const work = join(base, 'cwd');
-      execFileSync(process.execPath, ['-e', 'require("fs").mkdirSync(process.argv[1], { recursive: true })', work]);
+      mkdirSync(work, { recursive: true });
       let counter = 0;
       fc.assert(
         fc.property(
           fc.string({ minLength: 1, maxLength: 24 }).filter((s) => !s.includes('\0') && !s.startsWith('-')),
           (slug) => {
             const sub = join(work, `r${counter++}`);
-            execFileSync(process.execPath, ['-e', 'require("fs").mkdirSync(process.argv[1], { recursive: true })', sub]);
+            mkdirSync(sub, { recursive: true });
             let code = 0;
             try {
               execFileSync(process.execPath, [BIN, 'new', slug], { cwd: sub, stdio: 'pipe' });
