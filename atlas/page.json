@@ -25,126 +25,77 @@
       "kind": "part",
       "name": "scripts",
       "partLabel": "scripts"
+    },
+    {
+      "doors": 2,
+      "importedBy": [],
+      "importedByTests": [],
+      "kind": "part",
+      "name": "site",
+      "partLabel": "the site"
     }
   ],
   "changes": {
     "fileCounts": {
-      "added": 6,
-      "changed": 9,
+      "added": 1,
+      "assigned": 0,
+      "changed": 28,
       "moved": 0,
-      "parts": 4,
-      "removed": 0
+      "parts": 6,
+      "removed": 0,
+      "unassigned": 0
     },
     "items": [
       {
         "kind": "door",
-        "sentence": "CI's pull request trigger now also names `package-lock.json` and `tests/**`.",
+        "sentence": "CI's pull request trigger no longer names `.github/workflows/**`, `PROTOCOL.md`, `atlas/**`, `bin/**`, `examples/**`, `package-lock.json`, `package.json`, `scripts/**` and `tests/**`.",
         "subjects": [
           ".github/workflows/ci.yml"
         ]
       },
       {
         "kind": "door",
-        "sentence": "CI's push trigger now also names `package-lock.json` and `tests/**`.",
+        "sentence": "CI's push trigger now also names `site/**`.",
         "subjects": [
           ".github/workflows/ci.yml"
         ]
       },
       {
         "kind": "door",
-        "sentence": "CI now also runs tests/.",
+        "sentence": "CI now also runs site/astro.config.mjs, site/src/, tests/fuzz.test.mjs and 1 more.",
         "subjects": [
           ".github/workflows/ci.yml",
-          "tests/"
-        ]
-      },
-      {
-        "kind": "door",
-        "sentence": "And 2 more changes to doors.",
-        "subjects": []
-      },
-      {
-        "kind": "landing",
-        "sentence": "bin/study-swarm.mjs is now also read by package-lock.json, tests/fuzz.test.mjs and tests/unit.test.mjs.",
-        "subjects": [
-          "bin/study-swarm.mjs",
-          "package-lock.json",
+          "site/astro.config.mjs",
+          "site/src/",
           "tests/fuzz.test.mjs",
           "tests/unit.test.mjs"
         ]
       },
       {
-        "kind": "landing",
-        "sentence": "examples/study-swarm-lock.dispatch.md is now also read by tests/unit.test.mjs.",
-        "subjects": [
-          "examples/study-swarm-lock.dispatch.md",
-          "tests/unit.test.mjs"
-        ]
-      },
-      {
-        "kind": "landing",
-        "sentence": "examples/study-swarm-lock.orchestration.json is now also read by tests/unit.test.mjs.",
-        "subjects": [
-          "examples/study-swarm-lock.orchestration.json",
-          "tests/unit.test.mjs"
-        ]
-      },
-      {
-        "kind": "landing",
-        "sentence": "And 1 more new writer or reader of a place.",
+        "kind": "door",
+        "sentence": "And 3 more changes to doors.",
         "subjects": []
       },
       {
-        "kind": "unassigned",
-        "sentence": "tests/fuzz.test.mjs is new and belongs to no part, so atlas check fails on it against the previous map.",
-        "subjects": [
-          "tests/fuzz.test.mjs"
-        ]
-      },
-      {
-        "kind": "unassigned",
-        "sentence": "tests/unit.test.mjs is new and belongs to no part, so atlas check fails on it against the previous map.",
-        "subjects": [
-          "tests/unit.test.mjs"
-        ]
-      },
-      {
         "kind": "counts",
-        "sentence": "6 files added and 9 changed content, across 4 parts.",
+        "sentence": "1 file added and 28 changed content, across 6 parts.",
         "subjects": []
       }
     ],
     "since": {
-      "commit": "ab907f069a04bc66c55783a0127c8a693963ebb9",
-      "generatedAt": "2026-09-30T20:06:30.539Z"
+      "commit": "69f06a1c23ee929b32cac9399f64faf0f667e705",
+      "generatedAt": "2026-12-08T23:10:36.614Z"
     },
     "unchanged": false
   },
-  "changesTogether": [
-    {
-      "a": "bin/study-swarm.mjs",
-      "b": "scripts/smoke.mjs",
-      "either": 12,
-      "partLabels": [
-        "bin",
-        "scripts"
-      ],
-      "parts": [
-        "bin",
-        "scripts"
-      ],
-      "relation": "none",
-      "shared": 9
-    }
-  ],
+  "changesTogether": [],
   "changesTogetherNote": [
-    "Confidence is low: fewer than 30 qualifying commits in the window, and fewer than 25 source files reach 10 revisions.",
-    "Window: 180 days; a pair counts from 3 shared commits, since the window holds fewer than 30 qualifying commits."
+    "Window: 180 days; a pair counts from 3 shared commits, since 1 source file reaches 10 revisions; the floor rises to 10 when 25 do."
   ],
   "changesTogetherWithTests": 0,
-  "commit": "69f06a1c23ee929b32cac9399f64faf0f667e705",
+  "commit": "52a75f15dc42ed74a33dfc372446edc10aeca231",
   "defaultBranch": "main",
-  "derived": "7 parts, in JavaScript (5 files), CSS (2 files), TypeScript (2 files) and Astro (1 file). Work enters through 5 doors; CI and Release each reach 2 parts, and CI is followed because a pull request goes through it. It publishes to npm. It deploys a site to GitHub Pages. People run study-swarm.",
+  "derived": "7 parts, in JavaScript (5 files), CSS (2 files), TypeScript (2 files) and Astro (1 file). Work enters through 5 doors; the busiest is CI, which reaches 3 parts. It publishes to npm. It deploys a site to GitHub Pages. People run study-swarm.",
   "doors": [
     {
       "checks": [],
@@ -165,20 +116,28 @@
           "boundary": "scripts",
           "depth": 0,
           "files": 1
+        },
+        {
+          "boundary": "site",
+          "depth": 0,
+          "files": 5
         }
       ],
       "runs": [
         "bin/study-swarm.mjs",
         "scripts/smoke.mjs",
-        "tests/"
+        "tests/fuzz.test.mjs",
+        "tests/unit.test.mjs",
+        "site/astro.config.mjs",
+        "site/src/"
       ],
-      "runsCount": 3,
-      "runsMore": 0,
+      "runsCount": 6,
+      "runsMore": 4,
       "sends": [],
       "stages": [],
       "triggers": [
-        "on a pull request touching 9 paths",
-        "on a push to main touching 9 paths",
+        "on a pull request",
+        "on a push to main touching 10 paths",
         "or by hand"
       ]
     },
@@ -206,10 +165,11 @@
       "runs": [
         "bin/study-swarm.mjs",
         "scripts/smoke.mjs",
-        "tests/"
+        "tests/fuzz.test.mjs",
+        "tests/unit.test.mjs"
       ],
-      "runsCount": 3,
-      "runsMore": 0,
+      "runsCount": 4,
+      "runsMore": 1,
       "sends": [
         "publishes to npm"
       ],
@@ -263,7 +223,7 @@
       "runsCount": 0,
       "runsMore": 0,
       "sends": [
-        "scans code with CodeQL"
+        "uploads a SARIF report to code scanning"
       ],
       "stages": [],
       "triggers": [
@@ -304,17 +264,15 @@
   "duplicatesLead": null,
   "duplicatesNote": [],
   "edges": [],
-  "engine": "1.24.0",
+  "engine": "1.28.0",
   "generated": [],
-  "generatedAt": "2026-12-08T23:10:36.614Z",
+  "generatedAt": "2027-01-02T19:32:27.037Z",
   "limits": [
-    "6 writes and 31 reads use paths built at run time and are not named here.",
-    "110 writes and 20 reads go to a temporary directory, not to this repository.",
-    "1 write and 12 reads go to a path their caller passes, not to this repository.",
-    "2 reads go to the directory the command is run in or a path their caller passes, not to this repository.",
-    "2 reads go to the directory the command is run in, not to this repository.",
+    "16 writes and 41 reads use paths built at run time and are not named here.",
+    "100 writes and 11 reads go to a temporary directory, not to this repository.",
+    "1 write and 14 reads go to a path their caller passes, not to this repository.",
     "2 files belong to no part: tests/fuzz.test.mjs and tests/unit.test.mjs.",
-    "Statistics confidence is low: fewer than 30 qualifying commits in the window, and fewer than 25 source files reach 10 revisions."
+    "Statistics confidence is low: fewer than 25 source files reach 10 revisions in the window."
   ],
   "mainDoor": ".github/workflows/ci.yml",
   "partLabels": {
@@ -342,7 +300,8 @@
     "bin": 2,
     "scripts": 0
   },
-  "unnamedWrites": 6,
+  "testedCodeParts": 2,
+  "unnamedWrites": 16,
   "unread": [],
   "unreadFiles": 0,
   "unreadNote": [],
