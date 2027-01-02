@@ -1,8 +1,9 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { execFile } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+const { tmpdir } = os;
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import fc from 'fast-check';
@@ -27,8 +28,48 @@ import {
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const BIN = resolve(__dirname, '../bin/study-swarm.mjs');
+const CLI_CONCURRENCY = Math.max(
+  2,
+  Math.min(typeof os.availableParallelism === 'function' ? os.availableParallelism() : os.cpus().length, 6),
+);
 
-describe('property-based fuzz tests (fast-check)', () => {
+function runCli(args, cwd) {
+  return new Promise((resolveRun) => {
+    execFile(
+      process.execPath,
+      [BIN, ...args],
+      { cwd, encoding: 'utf8' },
+      (err, stdout, stderr) => {
+        if (!err) {
+          resolveRun({ code: 0, stdout: stdout ?? '', stderr: stderr ?? '' });
+          return;
+        }
+        resolveRun({
+          code: typeof err.code === 'number' ? err.code : 1,
+          stdout: stdout?.toString() ?? '',
+          stderr: stderr?.toString() ?? '',
+        });
+      },
+    );
+  });
+}
+
+async function runPool(items, worker, concurrency = CLI_CONCURRENCY) {
+  const results = new Array(items.length);
+  let next = 0;
+  const count = Math.min(concurrency, items.length);
+  await Promise.all(
+    Array.from({ length: count }, async () => {
+      while (next < items.length) {
+        const idx = next++;
+        results[idx] = await worker(items[idx], idx);
+      }
+    }),
+  );
+  return results;
+}
+
+describe('property-based fuzz tests (fast-check)', { concurrency: CLI_CONCURRENCY }, () => {
   it('normText never leaves CR, never throws, and stabilizes after one pass on arbitrary strings', () => {
     fc.assert(
       fc.property(fc.string(), (s) => {
@@ -264,33 +305,33 @@ describe('property-based fuzz tests (fast-check)', () => {
     );
   });
 
-  it('CLI `new <slug>` confines all generated files strictly inside cwd', () => {
+  it('CLI `new <slug>` confines all generated files strictly inside cwd', async () => {
     const base = mkdtempSync(join(tmpdir(), 'ss-fuzz-cli-'));
     try {
       const work = join(base, 'cwd');
       mkdirSync(work, { recursive: true });
-      let counter = 0;
-      fc.assert(
-        fc.property(
-          fc.string({ minLength: 1, maxLength: 24 }).filter((s) => !s.includes('\0') && !s.startsWith('-')),
-          (slug) => {
-            const sub = join(work, `r${counter++}`);
-            mkdirSync(sub, { recursive: true });
-            let code = 0;
-            try {
-              execFileSync(process.execPath, [BIN, 'new', slug], { cwd: sub, stdio: 'pipe' });
-            } catch (e) {
-              code = e.status ?? 1;
-            }
-            assert.ok(code === 0 || code === 2, `unexpected exit code ${code}`);
-            const parentEntries = readdirSync(work).filter((n) => !n.startsWith('r'));
-            assert.deepEqual(parentEntries, [], `escaped cwd on slug=${JSON.stringify(slug)}`);
-          },
-        ),
-        { numRuns: 25 },
-      );
+      const slugArb = fc
+        .string({ minLength: 1, maxLength: 24 })
+        .filter((s) => !s.includes('\0') && !s.startsWith('-'));
+      const slugs = [
+        '../escape',
+        '..\\escape',
+        '..',
+        'a/b',
+        ...fc.sample(slugArb, { numRuns: 25 }),
+      ];
+
+      await runPool(slugs, async (slug, idx) => {
+        const sub = join(work, `r${idx}`);
+        mkdirSync(sub, { recursive: true });
+        const { code } = await runCli(['new', slug], sub);
+        assert.ok(code === 0 || code === 2, `unexpected exit code ${code} on slug=${JSON.stringify(slug)}`);
+      });
+
+      const parentEntries = readdirSync(work).filter((n) => !n.startsWith('r'));
+      assert.deepEqual(parentEntries, [], 'CLI new <slug> escaped cwd');
     } finally {
-      rmSync(base, { recursive: true, force: true });
+      rmSync(base, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
     }
   });
 
@@ -329,16 +370,17 @@ describe('property-based fuzz tests (fast-check)', () => {
     );
   });
 
-  it('return --check and requalify never throw TypeError on arbitrary malformed JSON values', () => {
+  it('return --check and requalify never throw TypeError on arbitrary malformed JSON values', async () => {
     const base = mkdtempSync(join(tmpdir(), 'ss-fuzz-guard-'));
     try {
-      const dispatch = join(base, 'd.dispatch.md');
-      writeFileSync(
-        dispatch,
-        '# D\n\n## Step 3 — Research grounding\n1. **F.** Huang et al. 2023 (arXiv:2310.01798). Impl.\n',
-      );
-      execFileSync(process.execPath, [BIN, 'return', dispatch], { cwd: base, stdio: 'pipe' });
-      const resultsJson = join(base, 'd.results.json');
+      const dispatchBody =
+        '# D\n\n## Step 3 — Research grounding\n1. **F.** Huang et al. 2023 (arXiv:2310.01798). Impl.\n';
+      const seedDir = join(base, 'seed');
+      mkdirSync(seedDir, { recursive: true });
+      const seedDispatch = join(seedDir, 'd.dispatch.md');
+      writeFileSync(seedDispatch, dispatchBody);
+      assert.equal((await runCli(['return', seedDispatch], seedDir)).code, 0);
+      const seedResultsMd = readFileSync(join(seedDir, 'd.results.md'));
 
       const nonObjectJson = fc.oneof(
         fc.constant(null),
@@ -348,68 +390,58 @@ describe('property-based fuzz tests (fast-check)', () => {
         fc.array(fc.integer(), { maxLength: 4 }),
       );
 
-      fc.assert(
-        fc.property(nonObjectJson, (val) => {
-          writeFileSync(resultsJson, JSON.stringify(val));
-          let code = 0;
-          let stderr = '';
-          try {
-            execFileSync(process.execPath, [BIN, 'return', '--check', dispatch], {
-              cwd: base,
-              encoding: 'utf8',
-              stdio: 'pipe',
-            });
-          } catch (e) {
-            code = e.status ?? 1;
-            stderr = e.stderr?.toString() ?? '';
-          }
-          assert.equal(code, 1);
-          assert.doesNotMatch(stderr, /TypeError|Cannot read properties/);
-        }),
-        { numRuns: 15 },
-      );
-
-      let idx = 0;
-      fc.assert(
-        fc.property(
+      const badResultValues = fc.sample(nonObjectJson, { numRuns: 15 });
+      const badSidecarPairs = fc.sample(
+        fc.tuple(
           fc.oneof(nonObjectJson, fc.dictionary(fc.string({ maxLength: 8 }), fc.integer(), { maxKeys: 3 })),
           fc.oneof(nonObjectJson, fc.dictionary(fc.string({ maxLength: 8 }), fc.integer(), { maxKeys: 3 })),
-          (badWithdrawals, badFindings) => {
-            const c = join(base, `c${idx++}`);
-            mkdirSync(c, { recursive: true });
-            const sc1 = { schema: WITHDRAWN_SCHEMA, dispatch: 'a.dispatch.md', withdrawals: badWithdrawals, audit_trail: [] };
-            const sc2 = {
-              schema: WITHDRAWN_SCHEMA,
-              dispatch: 'b.dispatch.md',
-              withdrawals: [{ identifier: 'arxiv:2310.01798', reason: 'retracted', status: 'withdrawn', findings: badFindings }],
-              audit_trail: [],
-            };
-            writeFileSync(join(c, 'a.withdrawn.json'), JSON.stringify({ ...sc1, withdrawn_sha256: jcsDigest(sc1) }));
-            writeFileSync(join(c, 'b.withdrawn.json'), JSON.stringify({ ...sc2, withdrawn_sha256: jcsDigest(sc2) }));
-
-            let checkCode = 0;
-            let checkStderr = '';
-            try {
-              execFileSync(process.execPath, [BIN, 'requalify', '--check', c], { encoding: 'utf8', stdio: 'pipe' });
-            } catch (e) {
-              checkCode = e.status ?? 1;
-              checkStderr = e.stderr?.toString() ?? '';
-            }
-            assert.equal(checkCode, 1);
-            assert.doesNotMatch(checkStderr, /TypeError|not a function|Cannot read properties/);
-
-            const statusOut = execFileSync(process.execPath, [BIN, 'requalify', '--status', c, '--json'], {
-              encoding: 'utf8',
-              stdio: 'pipe',
-            });
-            const parsed = JSON.parse(statusOut);
-            assert.equal(Array.isArray(parsed.problems), true);
-          },
         ),
         { numRuns: 12 },
       );
+
+      const tasks = [
+        ...badResultValues.map((val, idx) => async () => {
+          const dir = join(base, `res_${idx}`);
+          mkdirSync(dir, { recursive: true });
+          const dp = join(dir, 'd.dispatch.md');
+          writeFileSync(dp, dispatchBody);
+          writeFileSync(join(dir, 'd.results.md'), seedResultsMd);
+          writeFileSync(join(dir, 'd.results.json'), JSON.stringify(val));
+          const { code, stderr } = await runCli(['return', '--check', dp], dir);
+          assert.equal(code, 1);
+          assert.doesNotMatch(stderr, /TypeError|Cannot read properties/);
+        }),
+        ...badSidecarPairs.flatMap(([badWithdrawals, badFindings], idx) => {
+          const c = join(base, `c${idx}`);
+          mkdirSync(c, { recursive: true });
+          const sc1 = { schema: WITHDRAWN_SCHEMA, dispatch: 'a.dispatch.md', withdrawals: badWithdrawals, audit_trail: [] };
+          const sc2 = {
+            schema: WITHDRAWN_SCHEMA,
+            dispatch: 'b.dispatch.md',
+            withdrawals: [{ identifier: 'arxiv:2310.01798', reason: 'retracted', status: 'withdrawn', findings: badFindings }],
+            audit_trail: [],
+          };
+          writeFileSync(join(c, 'a.withdrawn.json'), JSON.stringify({ ...sc1, withdrawn_sha256: jcsDigest(sc1) }));
+          writeFileSync(join(c, 'b.withdrawn.json'), JSON.stringify({ ...sc2, withdrawn_sha256: jcsDigest(sc2) }));
+          return [
+            async () => {
+              const { code, stderr } = await runCli(['requalify', '--check', c], base);
+              assert.equal(code, 1);
+              assert.doesNotMatch(stderr, /TypeError|not a function|Cannot read properties/);
+            },
+            async () => {
+              const { code, stdout, stderr } = await runCli(['requalify', '--status', c, '--json'], base);
+              assert.equal(code, 0, stderr);
+              const parsed = JSON.parse(stdout);
+              assert.equal(Array.isArray(parsed.problems), true);
+            },
+          ];
+        }),
+      ];
+
+      await runPool(tasks, (fn) => fn());
     } finally {
-      rmSync(base, { recursive: true, force: true });
+      rmSync(base, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
     }
   });
 });
