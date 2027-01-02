@@ -41,17 +41,17 @@
         "coChangesOnly": [],
         "collapsed": false,
         "confidence": "low",
-        "importsAndCoChanges": [
+        "importsAndCoChanges": [],
+        "importsOnly": [
           "scripts"
-        ],
-        "importsOnly": []
+        ]
       },
-      "cohesion": 0,
+      "cohesion": null,
       "cohesionDropped": false,
       "confidence": "low",
       "highWater": null,
       "name": "bin",
-      "qualifyingSourceCommits": 12,
+      "qualifyingSourceCommits": 10,
       "rebaseline": null
     },
     {
@@ -88,20 +88,18 @@
     },
     {
       "breakage": {
-        "coChangesOnly": [
-          "bin"
-        ],
+        "coChangesOnly": [],
         "collapsed": false,
         "confidence": "low",
         "importsAndCoChanges": [],
         "importsOnly": []
       },
-      "cohesion": 0,
+      "cohesion": null,
       "cohesionDropped": false,
       "confidence": "low",
       "highWater": null,
       "name": "scripts",
-      "qualifyingSourceCommits": 9,
+      "qualifyingSourceCommits": 5,
       "rebaseline": null
     },
     {
@@ -130,23 +128,23 @@
         "path": ".github/dependabot.yml"
       },
       {
-        "commits": 5,
-        "lines": 111,
+        "commits": 8,
+        "lines": 195,
         "path": ".github/workflows/ci.yml"
       },
       {
-        "commits": 4,
-        "lines": 36,
+        "commits": 2,
+        "lines": 30,
         "path": ".github/workflows/pages.yml"
       },
       {
-        "commits": 8,
-        "lines": 78,
+        "commits": 6,
+        "lines": 61,
         "path": ".github/workflows/release.yml"
       },
       {
-        "commits": 1,
-        "lines": 47,
+        "commits": 2,
+        "lines": 48,
         "path": ".github/workflows/scorecard.yml"
       },
       {
@@ -155,8 +153,13 @@
         "path": ".gitignore"
       },
       {
-        "commits": 40,
-        "lines": 205,
+        "commits": 1,
+        "lines": 1,
+        "path": ".nvmrc"
+      },
+      {
+        "commits": 34,
+        "lines": 103,
         "path": "CHANGELOG.md"
       },
       {
@@ -165,63 +168,63 @@
         "path": "CONTRIBUTING.md"
       },
       {
-        "commits": 10,
-        "lines": 77,
+        "commits": 4,
+        "lines": 12,
         "path": "PROTOCOL.md"
       },
       {
-        "commits": 20,
-        "lines": 266,
+        "commits": 16,
+        "lines": 56,
         "path": "README.es.md"
       },
       {
-        "commits": 18,
-        "lines": 314,
+        "commits": 14,
+        "lines": 52,
         "path": "README.fr.md"
       },
       {
-        "commits": 18,
-        "lines": 284,
+        "commits": 14,
+        "lines": 60,
         "path": "README.hi.md"
       },
       {
-        "commits": 20,
-        "lines": 358,
+        "commits": 16,
+        "lines": 60,
         "path": "README.it.md"
       },
       {
-        "commits": 18,
-        "lines": 366,
+        "commits": 14,
+        "lines": 52,
         "path": "README.ja.md"
       },
       {
-        "commits": 20,
-        "lines": 138,
+        "commits": 14,
+        "lines": 43,
         "path": "README.md"
       },
       {
-        "commits": 20,
-        "lines": 294,
+        "commits": 16,
+        "lines": 60,
         "path": "README.pt-BR.md"
       },
       {
-        "commits": 18,
-        "lines": 304,
+        "commits": 14,
+        "lines": 60,
         "path": "README.zh.md"
       },
       {
-        "commits": 9,
-        "lines": 75,
+        "commits": 5,
+        "lines": 49,
         "path": "SECURITY.md"
       },
       {
-        "commits": 3,
-        "lines": 6,
+        "commits": 2,
+        "lines": 4,
         "path": "SHIP_GATE.md"
       },
       {
-        "commits": 3,
-        "lines": 112,
+        "commits": 4,
+        "lines": 152,
         "path": "atlas/README.md"
       },
       {
@@ -230,313 +233,327 @@
         "path": "atlas/boundaries.yaml"
       },
       {
-        "commits": 3,
-        "lines": 310,
+        "commits": 4,
+        "lines": 461,
         "path": "atlas/page.json"
       },
       {
-        "commits": 3,
-        "lines": 831,
+        "commits": 4,
+        "lines": 1023,
         "path": "atlas/statistics.json"
       },
       {
-        "commits": 3,
-        "lines": 2716,
+        "commits": 4,
+        "lines": 3013,
         "path": "atlas/structure.json"
       },
       {
-        "commits": 25,
-        "lines": 2123,
+        "commits": 21,
+        "lines": 1601,
         "path": "bin/study-swarm.mjs"
       },
       {
-        "commits": 5,
-        "lines": 131,
+        "commits": 4,
+        "lines": 34,
         "path": "examples/study-swarm-canon-rollback.dispatch.md"
       },
       {
-        "commits": 8,
-        "lines": 150,
+        "commits": 6,
+        "lines": 32,
         "path": "examples/study-swarm-canon-rollback.lock.json"
       },
       {
-        "commits": 1,
-        "lines": 761,
-        "path": "examples/study-swarm-canon-rollback.orchestration.json"
-      },
-      {
         "commits": 7,
-        "lines": 45,
+        "lines": 34,
         "path": "examples/study-swarm-ci.yml"
       },
       {
-        "commits": 11,
-        "lines": 205,
+        "commits": 8,
+        "lines": 56,
         "path": "examples/study-swarm-lock.dispatch.md"
       },
       {
-        "commits": 14,
-        "lines": 152,
+        "commits": 10,
+        "lines": 48,
         "path": "examples/study-swarm-lock.lock.json"
       },
       {
-        "commits": 1,
-        "lines": 369,
-        "path": "examples/study-swarm-lock.orchestration.json"
-      },
-      {
-        "commits": 1,
-        "lines": 46,
-        "path": "examples/study-swarm-self.dispatch.md"
-      },
-      {
-        "commits": 3,
-        "lines": 93,
+        "commits": 2,
+        "lines": 4,
         "path": "examples/study-swarm-v1_1.dispatch.md"
       },
       {
-        "commits": 1,
-        "lines": 62,
+        "commits": 3,
+        "lines": 70,
         "path": "package-lock.json"
       },
       {
-        "commits": 8,
-        "lines": 21,
+        "commits": 4,
+        "lines": 14,
         "path": "package.json"
       },
       {
-        "commits": 20,
-        "lines": 1018,
+        "commits": 13,
+        "lines": 925,
         "path": "scripts/smoke.mjs"
-      },
-      {
-        "commits": 2,
-        "lines": 12,
-        "path": "site/package-lock.json"
-      },
-      {
-        "commits": 1,
-        "lines": 5,
-        "path": "site/public/favicon.svg"
-      },
-      {
-        "commits": 3,
-        "lines": 26,
-        "path": "site/src/content/docs/handbook/failure-modes.md"
-      },
-      {
-        "commits": 4,
-        "lines": 7,
-        "path": "site/src/content/docs/handbook/index.md"
       },
       {
         "commits": 1,
         "lines": 2,
-        "path": "site/src/content/docs/handbook/research-grounding.md"
+        "path": "site/astro.config.mjs"
       },
       {
-        "commits": 12,
-        "lines": 116,
-        "path": "site/src/content/docs/handbook/running-it.md"
+        "commits": 5,
+        "lines": 7396,
+        "path": "site/package-lock.json"
       },
       {
-        "commits": 4,
-        "lines": 15,
-        "path": "site/src/content/docs/handbook/the-protocol.md"
+        "commits": 3,
+        "lines": 17,
+        "path": "site/package.json"
       },
       {
-        "commits": 4,
-        "lines": 9,
-        "path": "site/src/content/docs/handbook/verification-gate.md"
+        "commits": 2,
+        "lines": 4,
+        "path": "site/src/content/docs/handbook/failure-modes.md"
+      },
+      {
+        "commits": 2,
+        "lines": 4,
+        "path": "site/src/content/docs/handbook/index.md"
       },
       {
         "commits": 8,
-        "lines": 38,
+        "lines": 42,
+        "path": "site/src/content/docs/handbook/running-it.md"
+      },
+      {
+        "commits": 2,
+        "lines": 4,
+        "path": "site/src/content/docs/handbook/the-protocol.md"
+      },
+      {
+        "commits": 2,
+        "lines": 4,
+        "path": "site/src/content/docs/handbook/verification-gate.md"
+      },
+      {
+        "commits": 7,
+        "lines": 16,
         "path": "site/src/site-config.ts"
       },
       {
         "commits": 1,
-        "lines": 6,
+        "lines": 8,
         "path": "site/src/styles/starlight-custom.css"
       },
       {
-        "commits": 1,
-        "lines": 227,
+        "commits": 5,
+        "lines": 643,
         "path": "tests/fuzz.test.mjs"
       },
       {
-        "commits": 1,
-        "lines": 203,
+        "commits": 6,
+        "lines": 1605,
         "path": "tests/unit.test.mjs"
       }
     ]
   },
   "confidence": {
     "level": "low",
-    "reason": "fewer than 30 qualifying commits in the window, and fewer than 25 source files reach 10 revisions"
+    "reason": "fewer than 25 source files reach 10 revisions in the window"
   },
-  "generatedAt": "2026-12-08T23:10:36.614Z",
+  "generatedAt": "2027-01-02T19:32:27.037Z",
   "generatedFrom": {
-    "commit": "69f06a1c23ee929b32cac9399f64faf0f667e705"
+    "commit": "52a75f15dc42ed74a33dfc372446edc10aeca231"
+  },
+  "packageImports": {
+    "filesWithLeftOutImports": 0,
+    "importSitesNotPackageNames": 0,
+    "importSitesPackageInternal": 0,
+    "importSitesResolvedInRepository": 0,
+    "namesLeftOut": {},
+    "namesLeftOutOmitted": 0
   },
   "pairs": [
     {
       "a": "README.es.md",
       "b": "README.fr.md",
-      "either": 8,
-      "shared": 7,
-      "strength": 0.875
+      "either": 7,
+      "shared": 6,
+      "strength": 0.857143
     },
     {
       "a": "README.es.md",
       "b": "README.hi.md",
-      "either": 8,
-      "shared": 7,
-      "strength": 0.875
+      "either": 7,
+      "shared": 6,
+      "strength": 0.857143
     },
     {
       "a": "README.es.md",
       "b": "README.it.md",
-      "either": 8,
-      "shared": 8,
+      "either": 7,
+      "shared": 7,
       "strength": 1
     },
     {
       "a": "README.es.md",
       "b": "README.ja.md",
-      "either": 8,
-      "shared": 7,
-      "strength": 0.875
+      "either": 7,
+      "shared": 6,
+      "strength": 0.857143
     },
     {
       "a": "README.es.md",
       "b": "README.pt-BR.md",
-      "either": 8,
-      "shared": 8,
+      "either": 7,
+      "shared": 7,
       "strength": 1
     },
     {
       "a": "README.es.md",
       "b": "README.zh.md",
-      "either": 8,
-      "shared": 7,
-      "strength": 0.875
+      "either": 7,
+      "shared": 6,
+      "strength": 0.857143
     },
     {
       "a": "README.fr.md",
       "b": "README.hi.md",
-      "either": 7,
-      "shared": 7,
+      "either": 6,
+      "shared": 6,
       "strength": 1
     },
     {
       "a": "README.fr.md",
       "b": "README.it.md",
-      "either": 8,
-      "shared": 7,
-      "strength": 0.875
+      "either": 7,
+      "shared": 6,
+      "strength": 0.857143
     },
     {
       "a": "README.fr.md",
       "b": "README.ja.md",
-      "either": 7,
-      "shared": 7,
+      "either": 6,
+      "shared": 6,
       "strength": 1
     },
     {
       "a": "README.fr.md",
-      "b": "README.pt-BR.md",
+      "b": "README.md",
       "either": 8,
-      "shared": 7,
-      "strength": 0.875
+      "shared": 4,
+      "strength": 0.5
+    },
+    {
+      "a": "README.fr.md",
+      "b": "README.pt-BR.md",
+      "either": 7,
+      "shared": 6,
+      "strength": 0.857143
     },
     {
       "a": "README.fr.md",
       "b": "README.zh.md",
-      "either": 7,
-      "shared": 7,
+      "either": 6,
+      "shared": 6,
       "strength": 1
     },
     {
       "a": "README.hi.md",
       "b": "README.it.md",
-      "either": 8,
-      "shared": 7,
-      "strength": 0.875
+      "either": 7,
+      "shared": 6,
+      "strength": 0.857143
     },
     {
       "a": "README.hi.md",
       "b": "README.ja.md",
-      "either": 7,
-      "shared": 7,
+      "either": 6,
+      "shared": 6,
       "strength": 1
     },
     {
       "a": "README.hi.md",
-      "b": "README.pt-BR.md",
+      "b": "README.md",
       "either": 8,
-      "shared": 7,
-      "strength": 0.875
+      "shared": 4,
+      "strength": 0.5
+    },
+    {
+      "a": "README.hi.md",
+      "b": "README.pt-BR.md",
+      "either": 7,
+      "shared": 6,
+      "strength": 0.857143
     },
     {
       "a": "README.hi.md",
       "b": "README.zh.md",
-      "either": 7,
-      "shared": 7,
+      "either": 6,
+      "shared": 6,
       "strength": 1
     },
     {
       "a": "README.it.md",
       "b": "README.ja.md",
-      "either": 8,
-      "shared": 7,
-      "strength": 0.875
+      "either": 7,
+      "shared": 6,
+      "strength": 0.857143
     },
     {
       "a": "README.it.md",
       "b": "README.pt-BR.md",
-      "either": 8,
-      "shared": 8,
-      "strength": 1
-    },
-    {
-      "a": "README.it.md",
-      "b": "README.zh.md",
-      "either": 8,
-      "shared": 7,
-      "strength": 0.875
-    },
-    {
-      "a": "README.ja.md",
-      "b": "README.pt-BR.md",
-      "either": 8,
-      "shared": 7,
-      "strength": 0.875
-    },
-    {
-      "a": "README.ja.md",
-      "b": "README.zh.md",
       "either": 7,
       "shared": 7,
       "strength": 1
+    },
+    {
+      "a": "README.it.md",
+      "b": "README.zh.md",
+      "either": 7,
+      "shared": 6,
+      "strength": 0.857143
+    },
+    {
+      "a": "README.ja.md",
+      "b": "README.md",
+      "either": 8,
+      "shared": 4,
+      "strength": 0.5
+    },
+    {
+      "a": "README.ja.md",
+      "b": "README.pt-BR.md",
+      "either": 7,
+      "shared": 6,
+      "strength": 0.857143
+    },
+    {
+      "a": "README.ja.md",
+      "b": "README.zh.md",
+      "either": 6,
+      "shared": 6,
+      "strength": 1
+    },
+    {
+      "a": "README.md",
+      "b": "README.zh.md",
+      "either": 8,
+      "shared": 4,
+      "strength": 0.5
     },
     {
       "a": "README.pt-BR.md",
       "b": "README.zh.md",
-      "either": 8,
-      "shared": 7,
-      "strength": 0.875
-    },
-    {
-      "a": "bin/study-swarm.mjs",
-      "b": "scripts/smoke.mjs",
-      "either": 12,
-      "shared": 9,
-      "strength": 0.75
+      "either": 7,
+      "shared": 6,
+      "strength": 0.857143
     }
   ],
   "parameters": {
-    "appliedChangesetLimit": 14.25,
+    "appliedChangesetLimit": 14.5,
     "changeset": 50,
     "changesetFraction": 0.25,
     "cohesionDrop": 0.2,
@@ -544,17 +561,17 @@
     "fallenShared": 3,
     "floor": "fallen",
     "floorHeld": false,
-    "floorTrigger": "both",
-    "headDate": "2026-12-08T18:09:04-05:00",
-    "inScopeFiles": 57,
+    "floorTrigger": "revision-depth",
+    "headDate": "2027-01-02T07:27:48-05:00",
+    "inScopeFiles": 58,
     "pinnedStart": null,
     "priorFloor": "fallen",
-    "qualifyingCommits": 28,
+    "qualifyingCommits": 33,
     "qualifyingMinimum": 30,
     "revisions": 5,
     "shared": 10,
     "sharedFloorUsed": 3,
-    "since": "2026-06-11T23:09:04.000Z",
+    "since": "2026-07-06T12:27:48.000Z",
     "sourceExtensions": [
       ".js",
       ".mjs",

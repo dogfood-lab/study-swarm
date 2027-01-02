@@ -2,6 +2,14 @@
 
 All notable changes to this project are documented here. The format is based on [Keep a Changelog](https://keepachangelog.com/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.2.1] - 2027-01-02
+
+### Security & Correctness
+- **Fail-Closed Step-3 Enforcement, Null-Lock Guards & Atomic Withdraw Validation (`#37`):** Failed closed when Step-3 verification sections hide inside comments or malformed blocks, guarded null lock states and unknown dispatch statuses, decoupled results verification from CLI patch version hashes, and validated `withdraw` operations atomically.
+
+### Performance & CI
+- **Parallelized CLI Test Pools & Pinned Workflow Hardening (`#36`):** Parallelized CLI test worker pools and SHA-pinned example CI, Pages, and Scorecard workflows.
+
 ## [2.2.0] - 2026-12-28
 
 ### Added & Changed

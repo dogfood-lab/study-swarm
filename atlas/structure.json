@@ -13,19 +13,19 @@
           "path": ".github/dependabot.yml"
         },
         {
-          "hash": "fcfb5f343a20037180df4cf44c46cf70e56d2b0c79edcf2c9d624687cb993864",
+          "hash": "b83093158204799db3aff0e0f0abf584f0e8a1eb46ce0c28543d7a2a5dc67d0e",
           "path": ".github/workflows/ci.yml"
         },
         {
-          "hash": "8c3ee51dec8d625aaefe2feb9c4f51b1ad2a52efaef2f7518353c832d9c5c45c",
+          "hash": "ef5587b5e65bc13923a6b906e9d772f4287ef4a4858223750bc748e94770d109",
           "path": ".github/workflows/pages.yml"
         },
         {
-          "hash": "8440962843ac6b9d80bce5104c159c81eeaf8481ae14f48fecf429035668f2e8",
+          "hash": "2b657b73e533f461969647230e382d1119825f75999d0ace1e240c0c75987df7",
           "path": ".github/workflows/release.yml"
         },
         {
-          "hash": "22807b0bbf194d4ada61529b5f2b7fb880b1938b4a284b69637eeea861d0fc07",
+          "hash": "afd76ca122bece8c50a21966eb75ee18a6928909c098332ff9c20e8c73fc26b3",
           "path": ".github/workflows/scorecard.yml"
         }
       ],
@@ -63,7 +63,7 @@
       "unresolvedSites": 0
     },
     {
-      "dynamicReads": 27,
+      "dynamicReads": 28,
       "dynamicSpawns": 0,
       "dynamicSpawnsInTests": 0,
       "dynamicWrites": 6,
@@ -84,13 +84,17 @@
             "jcs",
             "jcsDigest",
             "lintText",
+            "lockDigestBody",
             "lockPathFor",
+            "newWalkReport",
             "normIdent",
             "normText",
             "orchPathFor",
+            "parseFenceOpen",
             "parseFlags",
             "referencedNumbers",
             "resultsPaths",
+            "scanFenceLines",
             "sectionEnd",
             "sentenceOf",
             "shQuote",
@@ -98,120 +102,133 @@
             "sriText",
             "staleSchema",
             "step5Body",
+            "verifyLockObject",
+            "walkBlockedMessage",
+            "walkFiles",
             "withdrawnPathFor"
           ],
           "failurePaths": [
             {
               "in": "protocolHash",
               "kind": "catch",
-              "line": 89
+              "line": 90
             },
             {
               "in": "cmdProtocol",
               "kind": "catch",
-              "line": 95
+              "line": 99
             },
             {
               "in": "walkFiles",
               "kind": "catch",
-              "line": 351
+              "line": 417
             },
             {
               "in": "walkFiles",
               "kind": "catch",
-              "line": 356
+              "line": 422
             },
             {
               "in": "walkFiles",
               "kind": "catch",
-              "line": 368
+              "line": 434
             },
             {
               "in": "readTarget",
               "kind": "catch",
-              "line": 395
+              "line": 461
             },
             {
               "in": "cmdLint",
               "kind": "catch",
-              "line": 411
+              "line": 483
             },
             {
               "in": "ser",
               "kind": "throw",
-              "line": 505
+              "line": 582
             },
             {
               "in": "ser",
               "kind": "throw",
-              "line": 514
+              "line": 591
             },
             {
               "in": "verifyLockObject",
               "kind": "catch",
-              "line": 622
+              "line": 707
             },
             {
               "in": "cmdLock",
               "kind": "catch",
-              "line": 714
+              "line": 855
             },
             {
               "in": "loadSidecar",
               "kind": "catch",
-              "line": 848
+              "line": 999
+            },
+            {
+              "in": "parseSubcommandArgs",
+              "kind": "catch",
+              "line": 1041
             },
             {
               "in": "requalifyStatus",
               "kind": "catch",
-              "line": 992
+              "line": 1194
             },
             {
               "in": "requalifyCheck",
               "kind": "catch",
-              "line": 1040
+              "line": 1258
             },
             {
               "in": "requalifyResolve",
               "kind": "catch",
-              "line": 1091
+              "line": 1318
             },
             {
               "in": "buildResults",
               "kind": "catch",
-              "line": 1153
+              "line": 1404
             },
             {
               "in": "buildResults",
               "kind": "catch",
-              "line": 1165
+              "line": 1420
             },
             {
               "in": "cmdReturn",
               "kind": "catch",
-              "line": 1242
+              "line": 1503
+            },
+            {
+              "in": "cmdReturn",
+              "kind": "catch",
+              "line": 1521
             },
             {
               "in": "isMainEntry",
               "kind": "catch",
-              "line": 1276
+              "line": 1558
             },
             {
               "kind": "catch",
-              "line": 1317
+              "line": 1606
             },
             {
               "kind": "throw",
-              "line": 1318
+              "line": 1607
             }
           ],
-          "hash": "98754d081fbf7f51260b8807c18d710bd4bec153e13a12c9cb9b9a1f966d3ded",
+          "hash": "7d6402a8e2dac289c5cab5623581078291a7316923447862d13416f0613a55c7",
           "path": "bin/study-swarm.mjs",
           "sequences": [
             {
               "calls": [
                 {
-                  "line": 490,
+                  "line": 567,
                   "name": "charCodeAt",
                   "target": null,
                   "via": "normText"
@@ -225,7 +242,7 @@
             {
               "calls": [
                 {
-                  "line": 490,
+                  "line": 567,
                   "name": "charCodeAt",
                   "target": null,
                   "via": "normText"
@@ -239,7 +256,7 @@
             {
               "calls": [
                 {
-                  "line": 490,
+                  "line": 567,
                   "name": "charCodeAt",
                   "target": null
                 }
@@ -252,7 +269,7 @@
             {
               "calls": [
                 {
-                  "line": 490,
+                  "line": 567,
                   "name": "charCodeAt",
                   "target": null,
                   "via": "normText"
@@ -267,7 +284,7 @@
               "calls": [
                 {
                   "branch": "t === 'string'",
-                  "line": 490,
+                  "line": 567,
                   "name": "charCodeAt",
                   "target": null,
                   "via": "normText"
@@ -282,7 +299,7 @@
               "calls": [
                 {
                   "branch": "t === 'string'",
-                  "line": 490,
+                  "line": 567,
                   "name": "charCodeAt",
                   "target": null,
                   "via": "normText"
@@ -296,7 +313,7 @@
             {
               "calls": [
                 {
-                  "line": 490,
+                  "line": 567,
                   "name": "charCodeAt",
                   "target": null,
                   "via": "normText"
@@ -311,13 +328,13 @@
               "calls": [
                 {
                   "branch": "t === 'string'",
-                  "line": 490,
+                  "line": 567,
                   "name": "charCodeAt",
                   "target": null,
                   "via": "normText"
                 }
               ],
-              "exported": false,
+              "exported": true,
               "invokedAtTopLevel": false,
               "isDefaultExport": false,
               "name": "verifyLockObject"
@@ -326,7 +343,7 @@
               "calls": [
                 {
                   "branch": "t === 'string'",
-                  "line": 490,
+                  "line": 567,
                   "name": "charCodeAt",
                   "target": null,
                   "via": "normText"
@@ -340,7 +357,7 @@
             {
               "calls": [
                 {
-                  "line": 490,
+                  "line": 567,
                   "name": "charCodeAt",
                   "target": null,
                   "via": "normText"
@@ -355,7 +372,7 @@
               "calls": [
                 {
                   "branch": "t === 'string'",
-                  "line": 490,
+                  "line": 567,
                   "name": "charCodeAt",
                   "target": null,
                   "via": "normText"
@@ -369,7 +386,7 @@
             {
               "calls": [
                 {
-                  "line": 490,
+                  "line": 567,
                   "name": "charCodeAt",
                   "target": null,
                   "via": "normText"
@@ -383,7 +400,7 @@
             {
               "calls": [
                 {
-                  "line": 490,
+                  "line": 567,
                   "name": "charCodeAt",
                   "target": null,
                   "via": "normText"
@@ -397,7 +414,7 @@
             {
               "calls": [
                 {
-                  "line": 490,
+                  "line": 567,
                   "name": "charCodeAt",
                   "target": null,
                   "via": "normText"
@@ -411,8 +428,8 @@
             {
               "calls": [
                 {
-                  "branch": "args.includes('--check')",
-                  "line": 490,
+                  "branch": "f.check",
+                  "line": 567,
                   "name": "charCodeAt",
                   "target": null,
                   "via": "normText"
@@ -427,7 +444,22 @@
               "calls": [
                 {
                   "branch": "t === 'string'",
-                  "line": 490,
+                  "line": 567,
+                  "name": "charCodeAt",
+                  "target": null,
+                  "via": "normText"
+                }
+              ],
+              "exported": false,
+              "invokedAtTopLevel": false,
+              "isDefaultExport": false,
+              "name": "requalifyStatus"
+            },
+            {
+              "calls": [
+                {
+                  "branch": "t === 'string'",
+                  "line": 567,
                   "name": "charCodeAt",
                   "target": null,
                   "via": "normText"
@@ -442,7 +474,7 @@
               "calls": [
                 {
                   "branch": "t === 'string'",
-                  "line": 490,
+                  "line": 567,
                   "name": "charCodeAt",
                   "target": null,
                   "via": "normText"
@@ -456,7 +488,7 @@
             {
               "calls": [
                 {
-                  "line": 490,
+                  "line": 567,
                   "name": "charCodeAt",
                   "target": null,
                   "via": "normText"
@@ -470,7 +502,7 @@
             {
               "calls": [
                 {
-                  "line": 490,
+                  "line": 567,
                   "name": "charCodeAt",
                   "target": null,
                   "via": "normText"
@@ -484,7 +516,7 @@
             {
               "calls": [
                 {
-                  "line": 490,
+                  "line": 567,
                   "name": "charCodeAt",
                   "target": null,
                   "via": "normText"
@@ -506,29 +538,14 @@
       "origin": "authored",
       "outsidePlaces": [
         {
-          "reads": 12,
+          "reads": 14,
           "where": [
             "caller"
           ],
           "writes": 1
-        },
-        {
-          "reads": 2,
-          "where": [
-            "caller",
-            "cwd"
-          ],
-          "writes": 0
-        },
-        {
-          "reads": 2,
-          "where": [
-            "cwd"
-          ],
-          "writes": 0
         }
       ],
-      "outsideReads": 16,
+      "outsideReads": 14,
       "outsideWrites": 1,
       "role": "code",
       "testRunners": [
@@ -550,7 +567,7 @@
           "path": "examples/study-swarm-canon-rollback.dispatch.md"
         },
         {
-          "hash": "15bdc0d33a36d0f9b6c48843f9e1aec74de4fef0eff5813d0a3666c26e2bfdac",
+          "hash": "f51032af1abf9be99afc7660f3ac5ba85466d36fb69007a0afb6795a4b4e3fb9",
           "path": "examples/study-swarm-canon-rollback.lock.json"
         },
         {
@@ -558,7 +575,7 @@
           "path": "examples/study-swarm-canon-rollback.orchestration.json"
         },
         {
-          "hash": "d2fa9278c7a8052e9dd43176bace94b1d6b3ee782afc79bed4399abe843b1458",
+          "hash": "ec49f97d376ba5afa9278e74886122d9b0544aee895874738aa9514010b961da",
           "path": "examples/study-swarm-ci.yml"
         },
         {
@@ -566,7 +583,7 @@
           "path": "examples/study-swarm-lock.dispatch.md"
         },
         {
-          "hash": "c0b77e48c6ecdfebe9cbce5cd036bac310bdbd8aa29e3bf2951a0f31786b25e9",
+          "hash": "04306c0f8776ab29f32f758489afdc22dbda3fc2e1da184b65ffc7b9ccb63679",
           "path": "examples/study-swarm-lock.lock.json"
         },
         {
@@ -605,7 +622,11 @@
           "path": ".gitignore"
         },
         {
-          "hash": "962c850d7f37e63badbbb5b5214d20eac288714b4ef4dc4b93dafae6e705d03f",
+          "hash": "f14b4987904bcb5814e4459a057ed4d20f58a633152288a761214dcd28780b56",
+          "path": ".nvmrc"
+        },
+        {
+          "hash": "648993f3abc791a596260159f6e3535fa520514144a6539b45522c3bba60a2fb",
           "path": "CHANGELOG.md"
         },
         {
@@ -621,35 +642,35 @@
           "path": "PROTOCOL.md"
         },
         {
-          "hash": "bd97b9e3b34e71f44766e74890084bf70d1fdd1a8e603e54ee347057df394410",
+          "hash": "d2fed57430b9164011e2c62294112f3878114d53f7d2c37ecba28d57ed83fa1b",
           "path": "README.es.md"
         },
         {
-          "hash": "f357588aac684ee592c066d5103a3fb9eb7ba899b9bd6e1848dd1d7e061898a7",
+          "hash": "08030a884c9250e9c92b49e44f9b295093cd4e1c188ce877d5c13fc2ffbf2671",
           "path": "README.fr.md"
         },
         {
-          "hash": "3c79da63efd1c24cdc766c63c213796216d94975dd159129aaeb4f141e1035c9",
+          "hash": "65feb57ce91c757cd091fb2f629b637e8fe29b55eae1ad073c1f0adce68995d9",
           "path": "README.hi.md"
         },
         {
-          "hash": "d176b051c3a2634cf50720303ff581c62017f3c6bab69d837347822363934167",
+          "hash": "6b8b7cce66111f350a73cd084a9c8cdbf168cf472559d7038605fd7ff3659af1",
           "path": "README.it.md"
         },
         {
-          "hash": "5541f0631bbee7a23606a48632903deb728a492ee4455f5b5688dea3a00aff88",
+          "hash": "b19658749bbc1d0e5cd262416207b5fb50ff9ce9c41674620b61fb7b31949ede",
           "path": "README.ja.md"
         },
         {
-          "hash": "3caf9cf8608ba4b07948b4a49f52f2b73953d2d438fee55385dc370405aa9639",
+          "hash": "08a8b7f119d7cf4359a7631bbd6743ae3711927f74734cb359a80b4e7c4efc67",
           "path": "README.md"
         },
         {
-          "hash": "9c680cd23ac7ec359f3a2eba1e50fe55d579bcf8b4bf859456baba27e97869d3",
+          "hash": "09f7cb6846c9e1ce3d4767bba67823095f6a10bd55ea655da54160a6a68c9775",
           "path": "README.pt-BR.md"
         },
         {
-          "hash": "cd778f0d3d66b75cbdc21913ecbe9d1e54438fbcbda11cdb57b5ee3a30f13e9c",
+          "hash": "456b9c0882a59e22c816b59144418926c5fc646412e51ce483829a950090af8f",
           "path": "README.zh.md"
         },
         {
@@ -661,11 +682,11 @@
           "path": "SHIP_GATE.md"
         },
         {
-          "hash": "39853a78d30f61543a924a742aa3e54f5a3b8e9c6d7da1f1d504ac3359f100c5",
+          "hash": "20908358e2d79895ae50764c86e380723da1385fb37538087217d1f6cd84a531",
           "path": "package-lock.json"
         },
         {
-          "hash": "ddd3aa693ccad09be8a81ce1097dc0b866ccf51e3c678297031af74fcd4be44f",
+          "hash": "789cf173fa4831c826a50a460892e47e7c8629d5376eac34c729fcc9863f00c4",
           "path": "package.json"
         }
       ],
@@ -681,10 +702,10 @@
       "unresolvedSites": 0
     },
     {
-      "dynamicReads": 4,
+      "dynamicReads": 13,
       "dynamicSpawns": 0,
       "dynamicSpawnsInTests": 0,
-      "dynamicWrites": 0,
+      "dynamicWrites": 10,
       "entryPoints": [],
       "externals": 0,
       "files": [
@@ -693,107 +714,74 @@
           "entryRule": 1,
           "failurePaths": [
             {
-              "in": "run",
+              "in": "worker",
               "kind": "catch",
-              "line": 21
-            },
-            {
-              "in": "check",
-              "kind": "catch",
-              "line": 29
+              "line": 62
             },
             {
               "in": "eq",
               "kind": "throw",
-              "line": 31
+              "line": 73
             },
             {
               "kind": "throw",
-              "line": 39
+              "line": 81
             },
             {
               "kind": "throw",
-              "line": 42
+              "line": 84
             },
             {
               "kind": "throw",
-              "line": 45
+              "line": 87
             },
             {
               "kind": "throw",
-              "line": 58
+              "line": 100
             },
             {
               "kind": "throw",
-              "line": 63
+              "line": 107
             },
             {
               "kind": "throw",
-              "line": 70
+              "line": 114
             },
             {
               "kind": "throw",
-              "line": 77
+              "line": 121
             },
             {
               "kind": "throw",
-              "line": 78
+              "line": 122
             },
             {
               "kind": "throw",
-              "line": 79
+              "line": 123
             },
             {
               "kind": "throw",
-              "line": 97
+              "line": 141
             },
             {
               "kind": "throw",
-              "line": 103
+              "line": 147
             },
             {
               "kind": "throw",
-              "line": 110
+              "line": 154
             },
             {
               "kind": "throw",
-              "line": 120
+              "line": 164
             },
             {
               "kind": "throw",
-              "line": 134
+              "line": 178
             },
             {
               "kind": "throw",
-              "line": 140
-            },
-            {
-              "kind": "throw",
-              "line": 158
-            },
-            {
-              "kind": "throw",
-              "line": 159
-            },
-            {
-              "kind": "throw",
-              "line": 180
-            },
-            {
-              "kind": "throw",
-              "line": 181
-            },
-            {
-              "kind": "throw",
-              "line": 188
-            },
-            {
-              "kind": "throw",
-              "line": 199
-            },
-            {
-              "kind": "throw",
-              "line": 201
+              "line": 184
             },
             {
               "kind": "throw",
@@ -805,19 +793,11 @@
             },
             {
               "kind": "throw",
-              "line": 213
-            },
-            {
-              "kind": "catch",
-              "line": 226
+              "line": 224
             },
             {
               "kind": "throw",
-              "line": 227
-            },
-            {
-              "kind": "throw",
-              "line": 228
+              "line": 225
             },
             {
               "kind": "throw",
@@ -825,7 +805,15 @@
             },
             {
               "kind": "throw",
-              "line": 240
+              "line": 243
+            },
+            {
+              "kind": "throw",
+              "line": 245
+            },
+            {
+              "kind": "throw",
+              "line": 246
             },
             {
               "kind": "throw",
@@ -833,47 +821,51 @@
             },
             {
               "kind": "throw",
-              "line": 248
+              "line": 257
+            },
+            {
+              "kind": "catch",
+              "line": 270
             },
             {
               "kind": "throw",
-              "line": 266
+              "line": 271
             },
             {
               "kind": "throw",
-              "line": 280
+              "line": 272
             },
             {
               "kind": "throw",
-              "line": 283
+              "line": 276
             },
             {
               "kind": "throw",
-              "line": 294
+              "line": 284
             },
             {
               "kind": "throw",
-              "line": 295
+              "line": 291
             },
             {
               "kind": "throw",
-              "line": 307
+              "line": 292
             },
             {
               "kind": "throw",
-              "line": 313
+              "line": 310
             },
             {
               "kind": "throw",
-              "line": 319
+              "line": 324
             },
             {
               "kind": "throw",
-              "line": 330
+              "line": 327
             },
             {
               "kind": "throw",
-              "line": 331
+              "line": 338
             },
             {
               "kind": "throw",
@@ -881,23 +873,27 @@
             },
             {
               "kind": "throw",
-              "line": 340
+              "line": 351
             },
             {
               "kind": "throw",
-              "line": 346
+              "line": 357
             },
             {
               "kind": "throw",
-              "line": 347
+              "line": 363
             },
             {
               "kind": "throw",
-              "line": 354
+              "line": 374
             },
             {
               "kind": "throw",
-              "line": 366
+              "line": 375
+            },
+            {
+              "kind": "throw",
+              "line": 383
             },
             {
               "kind": "throw",
@@ -905,43 +901,35 @@
             },
             {
               "kind": "throw",
-              "line": 417
+              "line": 390
             },
             {
               "kind": "throw",
-              "line": 424
+              "line": 391
             },
             {
               "kind": "throw",
-              "line": 432
+              "line": 398
             },
             {
               "kind": "throw",
-              "line": 452
+              "line": 410
             },
             {
               "kind": "throw",
-              "line": 462
+              "line": 428
             },
             {
               "kind": "throw",
-              "line": 471
+              "line": 474
             },
             {
               "kind": "throw",
-              "line": 480
+              "line": 482
             },
             {
               "kind": "throw",
-              "line": 489
-            },
-            {
-              "kind": "throw",
-              "line": 499
-            },
-            {
-              "kind": "throw",
-              "line": 500
+              "line": 490
             },
             {
               "kind": "throw",
@@ -949,39 +937,23 @@
             },
             {
               "kind": "throw",
-              "line": 511
+              "line": 520
             },
             {
               "kind": "throw",
-              "line": 516
+              "line": 529
             },
             {
               "kind": "throw",
-              "line": 518
+              "line": 538
             },
             {
               "kind": "throw",
-              "line": 519
+              "line": 547
             },
             {
               "kind": "throw",
-              "line": 522
-            },
-            {
-              "kind": "throw",
-              "line": 524
-            },
-            {
-              "kind": "throw",
-              "line": 533
-            },
-            {
-              "kind": "throw",
-              "line": 549
-            },
-            {
-              "kind": "throw",
-              "line": 550
+              "line": 557
             },
             {
               "kind": "throw",
@@ -989,7 +961,19 @@
             },
             {
               "kind": "throw",
-              "line": 571
+              "line": 569
+            },
+            {
+              "kind": "throw",
+              "line": 570
+            },
+            {
+              "kind": "throw",
+              "line": 577
+            },
+            {
+              "kind": "throw",
+              "line": 579
             },
             {
               "kind": "throw",
@@ -997,79 +981,83 @@
             },
             {
               "kind": "throw",
-              "line": 600
+              "line": 583
             },
             {
               "kind": "throw",
-              "line": 642
+              "line": 585
             },
             {
               "kind": "throw",
-              "line": 643
+              "line": 595
             },
             {
               "kind": "throw",
-              "line": 645
+              "line": 615
             },
             {
               "kind": "throw",
-              "line": 646
+              "line": 616
             },
             {
               "kind": "throw",
-              "line": 656
+              "line": 625
             },
             {
               "kind": "throw",
-              "line": 657
+              "line": 640
             },
             {
               "kind": "throw",
-              "line": 661
+              "line": 650
             },
             {
               "kind": "throw",
-              "line": 662
+              "line": 672
             },
             {
               "kind": "throw",
-              "line": 688
+              "line": 714
             },
             {
               "kind": "throw",
-              "line": 695
+              "line": 715
             },
             {
               "kind": "throw",
-              "line": 706
+              "line": 717
             },
             {
               "kind": "throw",
-              "line": 709
+              "line": 718
             },
             {
               "kind": "throw",
-              "line": 719
+              "line": 728
             },
             {
               "kind": "throw",
-              "line": 752
+              "line": 729
             },
             {
               "kind": "throw",
-              "line": 769
+              "line": 733
             },
             {
               "kind": "throw",
-              "line": 773
+              "line": 734
             },
             {
               "kind": "throw",
-              "line": 779
+              "line": 760
             },
             {
               "kind": "throw",
-              "line": 780
+              "line": 767
+            },
+            {
+              "kind": "throw",
+              "line": 778
             },
             {
               "kind": "throw",
@@ -1077,34 +1065,62 @@
             },
             {
               "kind": "throw",
-              "line": 782
-            },
-            {
-              "kind": "throw",
               "line": 791
             },
             {
               "kind": "throw",
-              "line": 792
+              "line": 824
             },
             {
               "kind": "throw",
-              "line": 793
+              "line": 841
             },
             {
               "kind": "throw",
-              "line": 802
+              "line": 845
             },
             {
               "kind": "throw",
-              "line": 810
+              "line": 851
             },
             {
               "kind": "throw",
-              "line": 819
+              "line": 852
+            },
+            {
+              "kind": "throw",
+              "line": 853
+            },
+            {
+              "kind": "throw",
+              "line": 854
+            },
+            {
+              "kind": "throw",
+              "line": 863
+            },
+            {
+              "kind": "throw",
+              "line": 864
+            },
+            {
+              "kind": "throw",
+              "line": 865
+            },
+            {
+              "kind": "throw",
+              "line": 874
+            },
+            {
+              "kind": "throw",
+              "line": 882
+            },
+            {
+              "kind": "throw",
+              "line": 891
             }
           ],
-          "hash": "79dba89668d146a243259e957409261d3ce350fd2a6798402fb2f34529d2091d",
+          "hash": "d146f0cb9db47b1080785b0f9d9ebca265d2a293a1b816708b53f676b6a43a31",
           "path": "scripts/smoke.mjs",
           "sequences": [],
           "spawns": [
@@ -1120,15 +1136,15 @@
       "origin": "authored",
       "outsidePlaces": [
         {
-          "reads": 20,
+          "reads": 11,
           "where": [
             "temp"
           ],
-          "writes": 110
+          "writes": 100
         }
       ],
-      "outsideReads": 20,
-      "outsideWrites": 110,
+      "outsideReads": 11,
+      "outsideWrites": 100,
       "role": "code",
       "testedBy": 0,
       "unresolvedSites": 0
@@ -1142,15 +1158,67 @@
       "externals": 0,
       "files": [
         {
-          "hash": "eaf40daabced46de2db09b04c10b7a82f82e181adaea87a251bbf6c97bb5bc27",
+          "hash": "2cfad37a4486772b50f46589ca306690173d4e1a6cf61faba1072a2daeaa58de",
+          "importNames": [
+            {
+              "form": "import",
+              "line": 2,
+              "names": [
+                {
+                  "name": "defineConfig"
+                }
+              ],
+              "purl": "pkg:npm/astro",
+              "specifier": "astro/config",
+              "typeOnly": false
+            },
+            {
+              "form": "import",
+              "line": 3,
+              "names": [
+                {
+                  "name": "default"
+                }
+              ],
+              "purl": "pkg:npm/%40astrojs/starlight",
+              "specifier": "@astrojs/starlight",
+              "typeOnly": false
+            },
+            {
+              "form": "import",
+              "line": 4,
+              "names": [
+                {
+                  "name": "default"
+                }
+              ],
+              "purl": "pkg:npm/%40tailwindcss/vite",
+              "specifier": "@tailwindcss/vite",
+              "typeOnly": false
+            }
+          ],
+          "packages": [
+            {
+              "manifest": "site/package.json",
+              "purl": "pkg:npm/%40astrojs/starlight"
+            },
+            {
+              "manifest": "site/package.json",
+              "purl": "pkg:npm/%40tailwindcss/vite"
+            },
+            {
+              "manifest": "site/package.json",
+              "purl": "pkg:npm/astro"
+            }
+          ],
           "path": "site/astro.config.mjs"
         },
         {
-          "hash": "b63c63ebdd7f52f20f56391ca080e0ddfe8b360278c78a587c806bfda8f932e4",
+          "hash": "08773a9597364dfa1fd62bce7b92fd2513bff56cb5afd1388798b265ef54739e",
           "path": "site/package-lock.json"
         },
         {
-          "hash": "e725284660f34b21bdbd723513300b3a1b67b5642725eb47b9ab3f4dfcabd1aa",
+          "hash": "46383d679567c4471fa32e345e0b11dbbd5a8865b8fb572e09caa694d3a31d49",
           "path": "site/package.json"
         },
         {
@@ -1160,6 +1228,38 @@
         {
           "constantOnly": true,
           "hash": "ee756dfba4122d2acc94a39b2555d9f200fff56a87a8c0b10f9cd01df26a8b62",
+          "importNames": [
+            {
+              "form": "import",
+              "line": 2,
+              "names": [
+                {
+                  "name": "docsLoader"
+                }
+              ],
+              "purl": "pkg:npm/%40astrojs/starlight",
+              "specifier": "@astrojs/starlight/loaders",
+              "typeOnly": false
+            },
+            {
+              "form": "import",
+              "line": 3,
+              "names": [
+                {
+                  "name": "docsSchema"
+                }
+              ],
+              "purl": "pkg:npm/%40astrojs/starlight",
+              "specifier": "@astrojs/starlight/schema",
+              "typeOnly": false
+            }
+          ],
+          "packages": [
+            {
+              "manifest": "site/package.json",
+              "purl": "pkg:npm/%40astrojs/starlight"
+            }
+          ],
           "path": "site/src/content.config.ts"
         },
         {
@@ -1175,7 +1275,7 @@
           "path": "site/src/content/docs/handbook/research-grounding.md"
         },
         {
-          "hash": "840cbd30add41f0db567f3f7db888db505b86e3dc94e802820ae3e6ec08a5607",
+          "hash": "547fd4ac99685237dd56d143a9594376fb8779b43b90147a231e59448e35550d",
           "path": "site/src/content/docs/handbook/running-it.md"
         },
         {
@@ -1188,6 +1288,92 @@
         },
         {
           "hash": "391533713539035d3c92282579d43de0f137067867fdb502d7eaea3c74601d2a",
+          "importNames": [
+            {
+              "form": "import",
+              "line": 3,
+              "names": [
+                {
+                  "name": "default"
+                }
+              ],
+              "purl": "pkg:npm/%40mcptoolshop/site-theme",
+              "specifier": "@mcptoolshop/site-theme/components/BaseLayout.astro",
+              "typeOnly": false
+            },
+            {
+              "form": "import",
+              "line": 4,
+              "names": [
+                {
+                  "name": "default"
+                }
+              ],
+              "purl": "pkg:npm/%40mcptoolshop/site-theme",
+              "specifier": "@mcptoolshop/site-theme/components/Hero.astro",
+              "typeOnly": false
+            },
+            {
+              "form": "import",
+              "line": 5,
+              "names": [
+                {
+                  "name": "default"
+                }
+              ],
+              "purl": "pkg:npm/%40mcptoolshop/site-theme",
+              "specifier": "@mcptoolshop/site-theme/components/Section.astro",
+              "typeOnly": false
+            },
+            {
+              "form": "import",
+              "line": 6,
+              "names": [
+                {
+                  "name": "default"
+                }
+              ],
+              "purl": "pkg:npm/%40mcptoolshop/site-theme",
+              "specifier": "@mcptoolshop/site-theme/components/FeatureGrid.astro",
+              "typeOnly": false
+            },
+            {
+              "form": "import",
+              "line": 7,
+              "names": [
+                {
+                  "name": "default"
+                }
+              ],
+              "purl": "pkg:npm/%40mcptoolshop/site-theme",
+              "specifier": "@mcptoolshop/site-theme/components/DataTable.astro",
+              "typeOnly": false
+            },
+            {
+              "form": "import",
+              "line": 8,
+              "names": [
+                {
+                  "name": "default"
+                }
+              ],
+              "purl": "pkg:npm/%40mcptoolshop/site-theme",
+              "specifier": "@mcptoolshop/site-theme/components/CodeCardGrid.astro",
+              "typeOnly": false
+            },
+            {
+              "form": "import",
+              "line": 9,
+              "names": [
+                {
+                  "name": "default"
+                }
+              ],
+              "purl": "pkg:npm/%40mcptoolshop/site-theme",
+              "specifier": "@mcptoolshop/site-theme/components/ApiList.astro",
+              "typeOnly": false
+            }
+          ],
           "importOrder": [
             "site/src/styles/global.css",
             "site/src/site-config.ts"
@@ -1196,11 +1382,38 @@
             "site/src/site-config.ts",
             "site/src/styles/global.css"
           ],
+          "packages": [
+            {
+              "manifest": "site/package.json",
+              "purl": "pkg:npm/%40mcptoolshop/site-theme"
+            }
+          ],
           "path": "site/src/pages/index.astro"
         },
         {
           "constantOnly": true,
-          "hash": "bec84807b791d5462f26e478fb43c0cec0a592fbd237943e4567a167bb9a579f",
+          "hash": "80a96022bb7d2cd6a8cb842165aaf203958f4107fd8d0813cf7c68e3f54df007",
+          "importNames": [
+            {
+              "form": "import",
+              "line": 1,
+              "names": [
+                {
+                  "name": "SiteConfig",
+                  "type": true
+                }
+              ],
+              "purl": "pkg:npm/%40mcptoolshop/site-theme",
+              "specifier": "@mcptoolshop/site-theme",
+              "typeOnly": true
+            }
+          ],
+          "packages": [
+            {
+              "manifest": "site/package.json",
+              "purl": "pkg:npm/%40mcptoolshop/site-theme"
+            }
+          ],
           "path": "site/src/site-config.ts"
         },
         {
@@ -1208,7 +1421,7 @@
           "path": "site/src/styles/global.css"
         },
         {
-          "hash": "187a34f15cf87af8c4a172154b03d23f101349ed1262eceeb1f4141c4e4637d8",
+          "hash": "9adbb81a40513b186bba518e6a0b94a957363ee50db0b17cd66c47ccba7631f1",
           "path": "site/src/styles/starlight-custom.css"
         },
         {
@@ -1278,6 +1491,38 @@
             "tar"
           ],
           "step": "Verify the packed tarball is runnable"
+        },
+        {
+          "dir": "",
+          "job": "verify-windows",
+          "programs": [
+            "npm"
+          ],
+          "step": "Install dev dependencies"
+        },
+        {
+          "dir": "",
+          "job": "verify-windows",
+          "programs": [
+            "npm"
+          ],
+          "step": "Run test suite (smoke + unit + fast-check fuzz)"
+        },
+        {
+          "dir": "site",
+          "job": "site",
+          "programs": [
+            "npm"
+          ],
+          "step": "Install & audit site dependencies"
+        },
+        {
+          "dir": "site",
+          "job": "site",
+          "programs": [
+            "npm"
+          ],
+          "step": "Build site"
         }
       ],
       "elsewhere": [],
@@ -1286,6 +1531,67 @@
         {
           "basis": "declared",
           "name": "verify",
+          "runsOn": [
+            {
+              "labels": [
+                "ubuntu-latest"
+              ],
+              "platform": {
+                "cpu": "x64",
+                "libc": "glibc",
+                "os": "linux"
+              }
+            }
+          ],
+          "setup": [
+            {
+              "ranges": [
+                {
+                  "from": "18",
+                  "range": ">=18.0.0 <19.0.0-0"
+                },
+                {
+                  "from": "22",
+                  "range": ">=22.0.0 <23.0.0-0"
+                }
+              ],
+              "step": "Setup Node",
+              "uses": "actions/setup-node",
+              "version": "${{ matrix.node-version }}"
+            }
+          ]
+        },
+        {
+          "basis": "declared",
+          "name": "verify-windows",
+          "runsOn": [
+            {
+              "labels": [
+                "windows-latest"
+              ],
+              "platform": {
+                "cpu": "x64",
+                "os": "win32"
+              }
+            }
+          ],
+          "setup": [
+            {
+              "ranges": [
+                {
+                  "from": "22",
+                  "range": ">=22.0.0 <23.0.0-0"
+                }
+              ],
+              "step": "Setup Node",
+              "uses": "actions/setup-node",
+              "version": "22"
+            }
+          ]
+        },
+        {
+          "basis": "declared",
+          "name": "site",
           "runsOn": [
             {
               "labels": [
@@ -1335,6 +1641,11 @@
           "boundary": "scripts",
           "depth": 0,
           "files": 1
+        },
+        {
+          "boundary": "site",
+          "depth": 0,
+          "files": 5
         }
       ],
       "readers": [],
@@ -1346,18 +1657,58 @@
           "via": "scripts/smoke.mjs"
         },
         {
+          "job": "verify-windows",
+          "path": "bin/study-swarm.mjs",
+          "runKind": "executes",
+          "via": "scripts/smoke.mjs"
+        },
+        {
           "job": "verify",
           "path": "scripts/smoke.mjs",
           "runKind": "executes"
         },
         {
+          "job": "verify-windows",
+          "path": "scripts/smoke.mjs",
+          "runKind": "executes"
+        },
+        {
+          "job": "site",
+          "matched": true,
+          "path": "site/astro.config.mjs",
+          "runKind": "executes",
+          "via": "astro build"
+        },
+        {
           "directory": true,
+          "job": "site",
+          "matched": true,
+          "path": "site/src/",
+          "runKind": "executes",
+          "via": "astro build"
+        },
+        {
           "job": "verify",
-          "path": "tests/",
+          "path": "tests/fuzz.test.mjs",
+          "runKind": "executes"
+        },
+        {
+          "job": "verify-windows",
+          "path": "tests/fuzz.test.mjs",
+          "runKind": "executes"
+        },
+        {
+          "job": "verify",
+          "path": "tests/unit.test.mjs",
+          "runKind": "executes"
+        },
+        {
+          "job": "verify-windows",
+          "path": "tests/unit.test.mjs",
           "runKind": "executes"
         }
       ],
-      "runsCount": 3,
+      "runsCount": 6,
       "secrets": [],
       "sends": {
         "deploysPages": false,
@@ -1379,22 +1730,20 @@
           "through": [
             "npm test"
           ]
+        },
+        {
+          "files": 2,
+          "job": "verify-windows",
+          "runner": "node --test",
+          "step": "Run test suite (smoke + unit + fast-check fuzz)",
+          "through": [
+            "npm test"
+          ]
         }
       ],
       "triggers": [
         {
-          "event": "pull_request",
-          "paths": [
-            ".github/workflows/**",
-            "PROTOCOL.md",
-            "atlas/**",
-            "bin/**",
-            "examples/**",
-            "package-lock.json",
-            "package.json",
-            "scripts/**",
-            "tests/**"
-          ]
+          "event": "pull_request"
         },
         {
           "branches": [
@@ -1410,6 +1759,7 @@
             "package-lock.json",
             "package.json",
             "scripts/**",
+            "site/**",
             "tests/**"
           ]
         },
@@ -1433,6 +1783,14 @@
             "npm"
           ],
           "step": "Install site dependencies"
+        },
+        {
+          "dir": "site",
+          "job": "build",
+          "programs": [
+            "npm"
+          ],
+          "step": "Audit site dependencies"
         },
         {
           "dir": "site",
@@ -1576,7 +1934,8 @@
             "mkdir",
             "npm",
             "popd",
-            "pushd"
+            "pushd",
+            "sleep"
           ],
           "step": "Install npm >=11.5 in sandbox for OIDC trusted-publishing auth"
         },
@@ -1698,13 +2057,17 @@
           "runKind": "executes"
         },
         {
-          "directory": true,
           "job": "release",
-          "path": "tests/",
+          "path": "tests/fuzz.test.mjs",
+          "runKind": "executes"
+        },
+        {
+          "job": "release",
+          "path": "tests/unit.test.mjs",
           "runKind": "executes"
         }
       ],
-      "runsCount": 3,
+      "runsCount": 4,
       "secrets": [],
       "sends": {
         "deploysPages": false,
@@ -1876,10 +2239,10 @@
       "to": "bin"
     }
   ],
-  "engine": "1.24.0",
+  "engine": "1.28.0",
   "generatedFrom": {
-    "commit": "69f06a1c23ee929b32cac9399f64faf0f667e705",
-    "tracked": 52
+    "commit": "52a75f15dc42ed74a33dfc372446edc10aeca231",
+    "tracked": 53
   },
   "landings": [
     {
@@ -2061,28 +2424,147 @@
       "writers": []
     }
   ],
+  "manifests": [
+    {
+      "name": "@dogfood-lab/study-swarm",
+      "path": "package.json",
+      "role": "root",
+      "roleFrom": "the root manifest",
+      "version": "2.2.1"
+    },
+    {
+      "name": "site",
+      "path": "site/package.json",
+      "private": true,
+      "role": "installed",
+      "roleFrom": "door CI, job site, step Install & audit site dependencies: npm ci in site",
+      "version": "0.0.1"
+    }
+  ],
   "overlaps": [],
+  "packageDependencies": [
+    {
+      "field": "devDependencies",
+      "kind": "registry",
+      "manifest": "package.json",
+      "name": "fast-check",
+      "purl": "pkg:npm/fast-check",
+      "range": "^4.11.0",
+      "version": "4.11.0",
+      "versionFrom": "package-lock.json"
+    },
+    {
+      "field": "dependencies",
+      "kind": "registry",
+      "manifest": "site/package.json",
+      "name": "@astrojs/starlight",
+      "purl": "pkg:npm/%40astrojs/starlight",
+      "range": "^0.43.2",
+      "version": "0.43.4",
+      "versionFrom": "site/package-lock.json"
+    },
+    {
+      "field": "dependencies",
+      "kind": "registry",
+      "manifest": "site/package.json",
+      "name": "@mcptoolshop/site-theme",
+      "purl": "pkg:npm/%40mcptoolshop/site-theme",
+      "range": "^2.4.0",
+      "version": "2.4.0",
+      "versionFrom": "site/package-lock.json"
+    },
+    {
+      "field": "dependencies",
+      "kind": "registry",
+      "manifest": "site/package.json",
+      "name": "@tailwindcss/vite",
+      "purl": "pkg:npm/%40tailwindcss/vite",
+      "range": "^4.2.0",
+      "version": "4.3.5",
+      "versionFrom": "site/package-lock.json"
+    },
+    {
+      "field": "dependencies",
+      "kind": "registry",
+      "manifest": "site/package.json",
+      "name": "astro",
+      "purl": "pkg:npm/astro",
+      "range": "^7.4.14",
+      "version": "7.5.3",
+      "versionFrom": "site/package-lock.json"
+    },
+    {
+      "field": "dependencies",
+      "kind": "registry",
+      "manifest": "site/package.json",
+      "name": "tailwindcss",
+      "purl": "pkg:npm/tailwindcss",
+      "range": "^4.2.0",
+      "version": "4.3.5",
+      "versionFrom": "site/package-lock.json"
+    }
+  ],
+  "packageFacts": 1,
+  "packagesPublished": [
+    {
+      "doors": [
+        "Release"
+      ],
+      "how": "named by the publish",
+      "manifest": "package.json",
+      "name": "@dogfood-lab/study-swarm",
+      "purl": "pkg:npm/%40dogfood-lab/study-swarm",
+      "repository": "https://github.com/dogfood-lab/study-swarm",
+      "version": "2.2.1"
+    }
+  ],
   "submodules": [],
   "symlinks": [],
   "testFiles": 2,
   "unassigned": [
     {
-      "hash": "c6c8771ae06f4cfb864d3f05cfee99dbd9ecff5cd05a7be83f4cba96a07c5c7b",
+      "entry": "runCli",
+      "entryRule": 1,
+      "hash": "fe13629a167a63d354a095f30cc1aaff362d1c41bae365d7b1c93a77de5289d7",
+      "importNames": [
+        {
+          "form": "import",
+          "line": 9,
+          "names": [
+            {
+              "name": "default"
+            }
+          ],
+          "purl": "pkg:npm/fast-check",
+          "specifier": "fast-check",
+          "typeOnly": false
+        }
+      ],
       "importsFiles": [
         "bin/study-swarm.mjs"
       ],
+      "packages": [
+        {
+          "manifest": "package.json",
+          "purl": "pkg:npm/fast-check"
+        }
+      ],
       "path": "tests/fuzz.test.mjs",
+      "sequences": [],
       "spawns": [
         "bin/study-swarm.mjs"
       ],
       "testFramework": "node --test"
     },
     {
-      "hash": "a4f11f444b4febf4a8b545b273ac19a4496eaa8ff31073b918301261e1aad992",
+      "entry": "runCli",
+      "entryRule": 1,
+      "hash": "4684cb27f68136270b0cc5543b556520111d76018df07f9932b79394068cc05f",
       "importsFiles": [
         "bin/study-swarm.mjs"
       ],
       "path": "tests/unit.test.mjs",
+      "sequences": [],
       "spawns": [
         "bin/study-swarm.mjs"
       ],
