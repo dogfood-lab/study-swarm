@@ -296,12 +296,12 @@ function extractResearchFindings(lines) {
   // Find the "Research grounding" heading whose TEXT ends with that phrase (last wins, outside fences),
   // so a title or fenced snippet that merely mentions "research grounding" can't shadow it.
   let start = -1;
-  scanFenceLines(lines, (line, i, inFence) => {
+  const { unclosed: docUnclosed } = scanFenceLines(lines, (line, i, inFence) => {
     if (inFence) return;
     const h = line.match(/^#{1,6}\s+(.*?)\s*$/);
     if (h && /research grounding$/i.test(h[1])) start = i;
   });
-  if (start === -1) return { start: -1, section: [], findings: [], bannedHits: [], inFence: false };
+  if (start === -1) return { start: -1, section: [], findings: [], bannedHits: [], inFence: docUnclosed };
   const end = sectionEnd(lines, start);
   const section = lines.slice(start + 1, end);
 
@@ -333,6 +333,9 @@ function lintText(label, raw, strict) {
 
   const { start, section, findings, bannedHits, inFence } = extractResearchFindings(lines);
   if (start === -1) {
+    if (inFence) {
+      add('unclosed-fence', 'document has an unclosed code fence that hid subsequent headings (including Research grounding), so citations were not checked.', lines.length);
+    }
     add('no-section', 'no "Research grounding" section found — every dispatch needs one (Step 3).');
     return { file: label, ok: false, findingCount: 0, problems, findings: [] };
   }
@@ -486,7 +489,12 @@ function cmdLint(args) {
       const report = newWalkReport();
       const files = walkDispatches(p, report);
       const blocked = walkBlockedMessage(report);
-      if (blocked) fail(1, blocked);
+      if (blocked) {
+        if (json) {
+          process.stdout.write(JSON.stringify({ schema: LINT_SCHEMA, study_swarm_version: VERSION, ok: false, error: blocked, files: [] }) + '\n');
+        }
+        fail(1, blocked);
+      }
       if (files.length === 0) fail(2, `no .dispatch.md files found under ${p}`);
       for (const f of files) targets.push(readTarget(f));
     } else {
@@ -697,6 +705,9 @@ function verifyLockObject(dispatchPath, lockPath, orchestration) {
   let stored;
   try { stored = JSON.parse(readFileSync(lockPath, 'utf8')); }
   catch (err) { fail(2, `cannot read lock ${lockPath}: ${err && err.code ? err.code : err.message}`); }
+  if (!stored || typeof stored !== 'object' || Array.isArray(stored)) {
+    return ['lock is not a JSON object'];
+  }
   // 0) Stale-format gate — a wrong-schema lock is "regenerate", not a hash mismatch (PH-04).
   const stale = staleSchema(stored, LOCK_SCHEMA, 'lock', lockPath);
   if (stale) return [stale];
@@ -705,7 +716,7 @@ function verifyLockObject(dispatchPath, lockPath, orchestration) {
   // 1) Self-integrity — recompute lock_sha256 over the stored body (detects a hand-edited lock).
   // Accepts both the current version-decoupled preimage (excluding study_swarm_version) and the
   // legacy dispatch.lock/v2 preimage (which included study_swarm_version) for backwards compatibility.
-  if (!stored || typeof stored !== 'object' || typeof stored.lock_sha256 !== 'string') {
+  if (typeof stored.lock_sha256 !== 'string') {
     problems.push('lock has no lock_sha256 string');
   } else {
     const { lock_sha256, ...storedWithoutHash } = stored;
@@ -936,11 +947,16 @@ function withdrawnPathFor(dispatch) {
 function walkByExt(dir, re, report) { return walkFiles(dir, re, undefined, report); }
 
 // The finding numbers in one dispatch whose citation normalizes to `want` (reuses the lint parser,
-// so Step 3 and the compensator agree on what a citation is).
+// so Step 3 and the compensator agree on what a citation is). Fails closed when an unclosed fence
+// or missing/altered Step 3 heading prevents reliable citation scanning (906214a4).
 function findingsCiting(dispatchPath, want) {
   const res = lintText(dispatchPath, readFileSync(dispatchPath, 'utf8'));
-  if ((res.problems || []).some((p) => p.rule === 'unclosed-fence')) {
-    fail(1, `${dispatchPath}: Research grounding has an unclosed code fence, so citations after it were not scanned. Refusing to treat them as absent.`);
+  const probs = res.problems || [];
+  if (probs.some((p) => p.rule === 'unclosed-fence')) {
+    fail(1, `${dispatchPath}: unclosed code fence prevented full Research grounding scan. Refusing to treat citations as absent.`);
+  }
+  if (probs.some((p) => p.rule === 'no-section')) {
+    fail(1, `${dispatchPath}: missing or altered "Research grounding" heading (Step 3), so citations could not be scanned. Refusing to treat citations as absent.`);
   }
   return (res.findings || []).filter((f) => {
     const ids = Array.isArray(f.identifiers) && f.identifiers.length ? f.identifiers : (f.identifier ? [f.identifier] : []);
@@ -949,12 +965,17 @@ function findingsCiting(dispatchPath, want) {
 }
 
 // Every dispatch in the corpus citing `target`, with the finding numbers + a content hash each.
-function findDependents(corpus, target) {
+function findDependents(corpus, target, { json = false } = {}) {
   const want = normIdent(target);
   const report = newWalkReport();
   const files = statSync(corpus).isDirectory() ? walkDispatches(corpus, report) : [corpus];
   const blocked = walkBlockedMessage(report);
-  if (blocked) fail(1, blocked);
+  if (blocked) {
+    if (json) {
+      process.stdout.write(JSON.stringify({ schema: RECEIPT_SCHEMA, study_swarm_version: VERSION, ok: false, error: blocked }) + '\n');
+    }
+    fail(1, blocked);
+  }
   const deps = [];
   for (const f of files) {
     const hits = findingsCiting(f, want);
@@ -1044,10 +1065,13 @@ function cmdWithdraw(args) {
   const want = normIdent(identifier);
   const detail = f.detail ? String(f.detail) : '';
 
-  const deps = findDependents(corpus, identifier);
+  const deps = findDependents(corpus, identifier, { json: Boolean(f.json) });
   if (deps.length === 0) fail(2, `no dispatch in ${corpus} cites ${identifier} (normalized: ${want}) — nothing to withdraw. Check the identifier spelling and the --from directory. "study-swarm lint --json ${corpus}" lists the identifiers the parser saw (findings[].identifiers).`);
 
-  const dependents = [];
+  // Phase 1 (dc02ee1c): Load and validate ALL dependent sidecars in memory before
+  // writing anything to disk so an invalid/tampered later sidecar never leaves
+  // earlier sidecars partially mutated.
+  const staged = [];
   for (const d of deps) {
     const body = loadSidecar(d.path);
     const sidePath = withdrawnPathFor(d.path);
@@ -1077,10 +1101,18 @@ function cmdWithdraw(args) {
       }
       body.version += 1;
       body.audit_trail.push({ seq: body.audit_trail.length + 1, event: 'withdraw', identifier: want, reason: String(f.reason), findings: d.findings });
-      const finalized = writeSidecar(d.path, body);
-      dependents.push({ dispatch: finalized.dispatch, path: d.path, dispatch_sha256: finalized.dispatch_sha256, findings: d.findings, sidecar: withdrawnPathFor(d.path).split(/[\\/]/).pop() });
+    }
+    staged.push({ d, body, sidePath, dirty: !identical });
+  }
+
+  // Phase 2: All dependents validated cleanly; commit sidecar writes now.
+  const dependents = [];
+  for (const item of staged) {
+    if (item.dirty) {
+      const finalized = writeSidecar(item.d.path, item.body);
+      dependents.push({ dispatch: finalized.dispatch, path: item.d.path, dispatch_sha256: finalized.dispatch_sha256, findings: item.d.findings, sidecar: item.sidePath.split(/[\\/]/).pop() });
     } else {
-      dependents.push({ dispatch: body.dispatch, path: d.path, dispatch_sha256: body.dispatch_sha256, findings: d.findings, sidecar: sidePath.split(/[\\/]/).pop() });
+      dependents.push({ dispatch: item.body.dispatch, path: item.d.path, dispatch_sha256: item.body.dispatch_sha256, findings: item.d.findings, sidecar: item.sidePath.split(/[\\/]/).pop() });
     }
   }
 
@@ -1173,6 +1205,9 @@ function requalifyStatus(f) {
     const entries = [];
     for (const w of stored.withdrawals) {
       if (!w || typeof w !== 'object' || Array.isArray(w)) { problems.push(`${sc}: a withdrawals entry is not an object`); continue; }
+      if (w.status !== 'withdrawn' && w.status !== 'resolved') {
+        problems.push(`${sc}: withdrawal entry for ${w.identifier ?? '(unknown)'} has unrecognized status ${JSON.stringify(w.status)}`);
+      }
       const status = w.status === 'resolved' ? 'resolved' : 'withdrawn';
       totals[status] += 1;
       if (w.reason) by_reason[w.reason] = (by_reason[w.reason] || 0) + 1;
@@ -1243,6 +1278,7 @@ function requalifyCheck(f) {
       if (!Array.isArray(w.findings)) problems.push(`${sc}: a withdrawals entry has non-array findings`);
       if (w.status === 'withdrawn') halts.push({ sidecar: sc, dispatch: openableDispatch(sc, stored.dispatch), identifier: w.identifier, reason: w.reason, findings });
       else if (w.status === 'resolved') resolvedCount += 1;
+      else problems.push(`${sc}: withdrawal entry for ${w.identifier ?? '(unknown)'} has unrecognized status ${JSON.stringify(w.status)}`);
     }
   }
   const red = halts.length > 0 || problems.length > 0;
@@ -1344,6 +1380,11 @@ function sentenceOf(raw, n) {
   return '';
 }
 
+function resultsDigestBody(obj) {
+  const { results_sha256: _hash, study_swarm_version: _ver, ...body } = obj;
+  return body;
+}
+
 function buildResults(dispatchPath) {
   const raw = readFileSync(dispatchPath, 'utf8');
   const lint = lintText(dispatchPath, raw, false);
@@ -1400,7 +1441,7 @@ function buildResults(dispatchPath) {
     lock,
     withdrawn,
   };
-  return withSha(record, 'results_sha256');
+  return { ...record, results_sha256: jcsDigest(resultsDigestBody(record)) };
 }
 
 function renderResultsMd(rec, jsonName) {
@@ -1465,14 +1506,24 @@ function cmdReturn(args) {
   }
   const stale = staleSchema(kept, RESULTS_SCHEMA, 'results', paths.json);
   if (stale) fail(1, stale);
-  const recomputed = withSha(kept, 'results_sha256').results_sha256;
-  if (typeof kept.results_sha256 !== 'string' || kept.results_sha256 !== recomputed) {
+  const recomputed = jcsDigest(resultsDigestBody(kept));
+  const legacyRecomputed = typeof kept.study_swarm_version === 'string'
+    ? withSha(kept, 'results_sha256').results_sha256
+    : null;
+  const selfValid =
+    typeof kept.results_sha256 === 'string' &&
+    (kept.results_sha256 === recomputed || (legacyRecomputed !== null && kept.results_sha256 === legacyRecomputed));
+  if (!selfValid) {
     fail(1, `${paths.json}: results_sha256 self-integrity mismatch (the results record was hand-edited). Re-run study-swarm return ${dispatch}.`);
   }
   let sheet;
   try { sheet = readFileSync(paths.md, 'utf8'); }
   catch (err) { fail(2, `cannot read ${paths.md}: ${err.message}`); }
-  if (kept.results_sha256 !== rec.results_sha256 || normText(sheet) !== normText(md)) {
+  const expectedMd =
+    kept.results_sha256 === recomputed
+      ? md
+      : renderResultsMd({ ...rec, results_sha256: kept.results_sha256 }, jsonName);
+  if (recomputed !== rec.results_sha256 || normText(sheet) !== normText(expectedMd)) {
     fail(1, `${jsonName}: results have drifted from ${dispatch}. Re-run study-swarm return ${dispatch}.`);
   }
   process.stdout.write(`ok ${jsonName}: ${rec.results_sha256}\n`);

@@ -1142,4 +1142,112 @@ describe('sidecar schema, self-integrity, and type guards', { concurrency: CLI_C
       rmSync(work, { recursive: true, force: true });
     }
   });
+
+  it('fails closed on unclosed fence before Step 3 and missing/renamed Step 3 during requalify --resolve --mode removed (906214a4)', async () => {
+    const work = mkdtempSync(join(tmpdir(), 'ss-fence-bypass-'));
+    try {
+      const corpus = join(work, 'corpus');
+      mkdirSync(corpus, { recursive: true });
+      const dFence = join(corpus, 'fence.dispatch.md');
+      const dRenamed = join(corpus, 'renamed.dispatch.md');
+      writeFileSync(dFence, DISPATCH);
+      writeFileSync(dRenamed, DISPATCH);
+      assert.equal(
+        (await runCli(['withdraw', 'arXiv:2402.15089', '--reason', 'retracted', '--from', corpus], work)).code,
+        0,
+      );
+
+      // 1) Pre-Step-3 unclosed fence hides Step 3 — lintText emits unclosed-fence AND --mode removed fails closed.
+      const hiddenByFence = '# Demo\n\n```md\n## Step 3 — Research grounding\n1. **Finding.** Zhu et al. 2024 (arXiv:2402.15089).\n';
+      const lintHidden = lintText('fence.dispatch.md', hiddenByFence, true);
+      assert.equal(lintHidden.ok, false);
+      assert.ok(lintHidden.problems.some((p) => p.rule === 'unclosed-fence'));
+
+      writeFileSync(dFence, hiddenByFence);
+      const resFence = await runCli(
+        ['requalify', '--resolve', dFence, 'arXiv:2402.15089', '--mode', 'removed', '--note', 'bypass attempt'],
+        work,
+      );
+      assert.equal(resFence.code, 1);
+      assert.match(resFence.stderr, /unclosed code fence/);
+
+      // 2) Altered Step 3 heading hides Step 3 — --mode removed fails closed instead of clearing withdrawal.
+      writeFileSync(
+        dRenamed,
+        '# Demo\n\n## Step 3 — Altered Heading\n1. **Finding.** Zhu et al. 2024 (arXiv:2402.15089).\n',
+      );
+      const resRenamed = await runCli(
+        ['requalify', '--resolve', dRenamed, 'arXiv:2402.15089', '--mode', 'removed', '--note', 'rename bypass'],
+        work,
+      );
+      assert.equal(resRenamed.code, 1);
+      assert.match(resRenamed.stderr, /missing or altered "Research grounding" heading/);
+    } finally {
+      rmSync(work, { recursive: true, force: true });
+    }
+  });
+
+  it('guards null locks, unknown withdrawal status, version-decoupled results_sha256, and atomic withdraw (dc02ee1c)', async () => {
+    const work = mkdtempSync(join(tmpdir(), 'ss-dc02ee1c-'));
+    try {
+      // 1) verifyLockObject returns problem on null/array lock instead of crashing
+      const lockDir = join(work, 'locks');
+      mkdirSync(lockDir, { recursive: true });
+      const lockDispatch = join(lockDir, 'a.dispatch.md');
+      const nullLock = join(lockDir, 'null.lock.json');
+      const arrLock = join(lockDir, 'arr.lock.json');
+      writeFileSync(lockDispatch, DISPATCH);
+      writeFileSync(nullLock, 'null\n');
+      writeFileSync(arrLock, '[]\n');
+      assert.deepEqual(verifyLockObject(lockDispatch, nullLock, { steps: [] }), ['lock is not a JSON object']);
+      assert.deepEqual(verifyLockObject(lockDispatch, arrLock, { steps: [] }), ['lock is not a JSON object']);
+      // 2) Unknown withdrawal status fails closed in requalify --check
+      const corpusStatus = join(work, 'status-corpus');
+      mkdirSync(corpusStatus, { recursive: true });
+      writeFileSync(join(corpusStatus, 'a.dispatch.md'), DISPATCH);
+      writeFileSync(
+        join(corpusStatus, 'a.withdrawn.json'),
+        JSON.stringify(signSidecar({
+          schema: WITHDRAWN_SCHEMA,
+          dispatch: 'a.dispatch.md',
+          version: 1,
+          withdrawals: [{ identifier: 'arxiv:2402.15089', reason: 'retracted', status: 'pending', findings: [1] }],
+          audit_trail: [],
+        })),
+      );
+      const checkUnknown = await runCli(['requalify', '--check', corpusStatus, '--json'], work);
+      assert.equal(checkUnknown.code, 1);
+      const checkParsed = JSON.parse(checkUnknown.stdout);
+      assert.equal(checkParsed.ok, false);
+      assert.ok(checkParsed.problems.some((p) => /unrecognized status "pending"/.test(p)));
+
+      // 3) return --check tolerates study_swarm_version bump without breaking results_sha256
+      const retDir = join(work, 'ret');
+      mkdirSync(retDir, { recursive: true });
+      const dp = join(retDir, 'demo.dispatch.md');
+      writeFileSync(dp, DISPATCH);
+      assert.equal((await runCli(['return', dp], retDir)).code, 0);
+      const resJsonPath = join(retDir, 'demo.results.json');
+      const resObj = JSON.parse(readFileSync(resJsonPath, 'utf8'));
+      resObj.study_swarm_version = '9.9.9-upgraded';
+      writeFileSync(resJsonPath, JSON.stringify(resObj, null, 2) + '\n');
+      const retCheck = await runCli(['return', '--check', dp], retDir);
+      assert.equal(retCheck.code, 0, retCheck.stderr);
+
+      // 4) withdraw validates all sidecars before writing any (no partial corpus mutation)
+      const corpusAtomic = join(work, 'atomic-corpus');
+      mkdirSync(corpusAtomic, { recursive: true });
+      writeFileSync(join(corpusAtomic, 'a.dispatch.md'), DISPATCH);
+      writeFileSync(join(corpusAtomic, 'b.dispatch.md'), DISPATCH);
+      writeFileSync(
+        join(corpusAtomic, 'b.withdrawn.json'),
+        JSON.stringify({ schema: WITHDRAWN_SCHEMA, dispatch: 'b.dispatch.md', withdrawals: [], audit_trail: [], withdrawn_sha256: 'sha256-tampered' }),
+      );
+      const wFail = await runCli(['withdraw', 'arXiv:2402.15089', '--reason', 'retracted', '--from', corpusAtomic, '--json'], work);
+      assert.equal(wFail.code, 1);
+      assert.equal(existsSync(join(corpusAtomic, 'a.withdrawn.json')), false, 'clean sibling sidecar must not be written when another sidecar fails validation');
+    } finally {
+      rmSync(work, { recursive: true, force: true });
+    }
+  });
 });
